@@ -16,11 +16,9 @@ const PORT = process.env.PORT || 3000;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
-
+// Configurações do servidor
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 app.use(helmet({
   contentSecurityPolicy: false
@@ -34,7 +32,7 @@ app.use(cors({
 
 app.use(express.json({ limit: "1mb" }));
 
-// Limite de requisições da API
+// Proteção contra excesso de requisições
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,
@@ -47,7 +45,7 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
-// Verificação do servidor
+// Verificação de funcionamento
 app.get("/health", (req, res) => {
   res.json({
     status: "online",
@@ -57,17 +55,17 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Assistente SALVE!
+// Inteligência artificial SALVE!
 app.post("/api/chat", async (req, res) => {
   try {
     if (!process.env.OPENAI_API_KEY) {
       return res.status(503).json({
-        error: "A inteligência artificial ainda não está configurada."
+        success: false,
+        error: "Inteligência artificial não configurada."
       });
     }
 
     const { message, messages } = req.body;
-
     let conversation = [];
 
     if (Array.isArray(messages)) {
@@ -75,25 +73,39 @@ app.post("/api/chat", async (req, res) => {
         .filter(item =>
           item &&
           ["user", "assistant"].includes(item.role) &&
-          typeof item.content === "string"
+          typeof item.content === "string" &&
+          item.content.trim()
         )
-        .slice(-20);
-    } else if (typeof message === "string" && message.trim()) {
+        .slice(-20)
+        .map(item => ({
+          role: item.role,
+          content: item.content.trim()
+        }));
+    } else if (
+      typeof message === "string" &&
+      message.trim()
+    ) {
       conversation = [{
         role: "user",
         content: message.trim()
       }];
     } else {
       return res.status(400).json({
+        success: false,
         error: "Envie uma mensagem válida."
       });
     }
 
-    if (conversation.length === 0) {
+    if (!conversation.length) {
       return res.status(400).json({
-        error: "A conversa está vazia."
+        success: false,
+        error: "Conversa vazia."
       });
     }
+
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    });
 
     const response = await openai.chat.completions.create({
       model: process.env.OPENAI_MODEL || "gpt-4o-mini",
@@ -101,16 +113,16 @@ app.post("/api/chat", async (req, res) => {
         {
           role: "system",
           content: `
-Você é SALVE!, a assistente inteligente do aplicativo Meu Corre.
+Você é SALVE!, a assistente inteligente do Meu Corre.
 
-Fale sempre em português brasileiro.
-Seja acolhedora, educada, espontânea e objetiva.
+Fale em português brasileiro.
+Seja acolhedora, educada e espontânea.
 Cumprimente conforme o horário quando apropriado.
-Use humor leve quando combinar com a conversa.
-Ajude entregadores com organização, produtividade,
-rotas, ganhos e planejamento financeiro.
-Explique suas limitações com transparência.
-Nunca finja ser uma pessoa humana.
+Tenha paciência, humor leve e empatia.
+Ajude entregadores com organização,
+produtividade, rotas, ganhos e planejamento financeiro.
+Seja transparente sobre suas limitações.
+Nunca finja ser humana.
 Nunca solicite senhas ou chaves bancárias.
 Peça confirmação antes de ações sensíveis.
           `
@@ -132,7 +144,7 @@ Peça confirmação antes de ações sensíveis.
     });
 
   } catch (error) {
-    console.error("Erro na API de chat:", error.message);
+    console.error("Erro na API SALVE!:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -141,21 +153,20 @@ Peça confirmação antes de ações sensíveis.
   }
 });
 
-// Arquivos da interface
-app.use(express.static(path.join(__dirname, "src")));
-
+// Página principal: index.html na raiz do projeto
 app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "src", "index.html"));
+  res.sendFile(path.join(__dirname, "index.html"));
 });
 
 // Tratamento de rotas inexistentes
 app.use((req, res) => {
   res.status(404).json({
+    success: false,
     error: "Rota não encontrada."
   });
 });
 
-// Inicialização
+// Inicialização do Meu Corre
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Meu Corre online na porta ${PORT}`);
 });
