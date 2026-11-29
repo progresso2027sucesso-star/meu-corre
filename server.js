@@ -32,20 +32,14 @@ app.use(helmet({
 // =====================================
 
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN
-      .split(",")
-      .map(origin => origin.trim())
-      .filter(Boolean)
+  ? process.env.CORS_ORIGIN.split(",").map(x => x.trim()).filter(Boolean)
   : [];
 
 app.use(cors({
   origin(origin, callback) {
-    // Permite aplicativos sem origem de navegador.
-    // Navegadores precisam estar na lista autorizada.
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-
     return callback(null, false);
   },
   methods: ["GET", "POST", "OPTIONS"],
@@ -53,9 +47,7 @@ app.use(cors({
   credentials: false
 }));
 
-app.use(express.json({
-  limit: "1mb"
-}));
+app.use(express.json({ limit: "1mb" }));
 
 // =====================================
 // LIMITES DE REQUISIÇÕES
@@ -65,11 +57,7 @@ const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
   standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: "Muitas solicitações. Aguarde um pouco."
-  }
+  legacyHeaders: false
 });
 
 const chatLimiter = rateLimit({
@@ -79,7 +67,7 @@ const chatLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    error: "Você atingiu o limite de conversas. Tente novamente mais tarde."
+    error: "Muitas mensagens. Aguarde um pouco."
   }
 });
 
@@ -87,18 +75,23 @@ const voiceLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    success: false,
-    error: "Limite de geração de voz atingido. Aguarde um pouco."
-  }
+  legacyHeaders: false
 });
 
 app.use("/api", apiLimiter);
 
 // =====================================
-// INTELIGÊNCIA ARTIFICIAL OPENAI
+// INTELIGÊNCIA ARTIFICIAL
 // =====================================
+
+// Cérebro principal: Google Gemini
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+const GEMINI_MODEL =
+  process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+// Voz independente: OpenAI opcional
 
 const openai = process.env.OPENAI_API_KEY
   ? new OpenAI({
@@ -107,9 +100,6 @@ const openai = process.env.OPENAI_API_KEY
       maxRetries: 2
     })
   : null;
-
-const CHAT_MODEL =
-  process.env.OPENAI_MODEL || "gpt-4o-mini";
 
 // =====================================
 // PERSONALIDADE DA SALVE!
@@ -131,7 +121,7 @@ COMUNICAÇÃO:
 - Utilize expressões naturais como por favor, obrigada e com licença.
 - Tenha paciência e empatia.
 - Utilize humor leve quando apropriado.
-- Evite respostas excessivamente robóticas.
+- Evite respostas robóticas.
 - Explique assuntos difíceis de maneira simples.
 
 MISSÃO:
@@ -145,7 +135,7 @@ ESPECIALIDADES:
 - Organização de entregas.
 - Manutenção de veículos.
 - Metas diárias e mensais.
-- Orientações sobre o aplicativo Meu Corre.
+- Orientações sobre o Meu Corre.
 
 SEGURANÇA:
 - Nunca solicite senhas.
@@ -171,32 +161,33 @@ app.get("/health", (req, res) => {
     success: true,
     app: "Meu Corre",
     assistant: "SALVE!",
-    chat: Boolean(openai),
+    chat: Boolean(GEMINI_API_KEY),
     voice: Boolean(openai),
-    model: openai ? CHAT_MODEL : null,
+    model: GEMINI_API_KEY ? GEMINI_MODEL : null,
+    voiceProvider: openai ? "OpenAI" : null,
     timestamp: new Date().toISOString()
   });
 });
 
 // =====================================
-// CONVERSA INTELIGENTE DA SALVE!
+// CONVERSA INTELIGENTE - GEMINI
 // =====================================
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
   try {
-    if (!openai) {
+    if (!GEMINI_API_KEY) {
       return res.status(503).json({
         success: false,
-        error: "Inteligência artificial não configurada."
+        error: "Gemini não configurado no servidor."
       });
     }
 
     const { message, messages } = req.body;
 
-    let conversation = [];
+    let history = [];
 
     if (Array.isArray(messages)) {
-      conversation = messages
+      history = messages
         .filter(item =>
           item &&
           ["user", "assistant"].includes(item.role) &&
@@ -206,8 +197,8 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         )
         .slice(-20)
         .map(item => ({
-          role: item.role,
-          content: item.content.trim()
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.content.trim() }]
         }));
 
     } else if (
@@ -215,75 +206,134 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       message.trim().length > 0 &&
       message.length <= 4000
     ) {
-      conversation = [{
+      history = [{
         role: "user",
-        content: message.trim()
+        parts: [{ text: message.trim() }]
       }];
 
     } else {
       return res.status(400).json({
         success: false,
-        error: "Envie uma mensagem válida de até 4.000 caracteres."
+        error: "Envie uma mensagem válida."
       });
     }
 
-    if (!conversation.length) {
+    if (!history.length) {
       return res.status(400).json({
         success: false,
         error: "Não existem mensagens válidas."
       });
     }
 
-    const totalCharacters = conversation.reduce(
-      (total, item) => total + item.content.length,
+    const totalCharacters = history.reduce(
+      (total, item) => total + item.parts[0].text.length,
       0
     );
 
     if (totalCharacters > 20000) {
       return res.status(400).json({
         success: false,
-        error: "O histórico da conversa é muito grande."
+        error: "Histórico muito grande."
       });
     }
 
-    const response = await openai.chat.completions.create({
-      model: CHAT_MODEL,
+    // O Gemini espera uma sequência alternada de mensagens.
+    // Removemos mensagens iniciais de assistente e
+    // juntamos mensagens consecutivas do mesmo papel.
 
-      messages: [
-        {
-          role: "system",
-          content: SYSTEM_PROMPT
+    const conversation = [];
+
+    for (const item of history) {
+      const previous = conversation[conversation.length - 1];
+
+      if (previous && previous.role === item.role) {
+        previous.parts[0].text += "\n" + item.parts[0].text;
+      } else {
+        conversation.push({
+          role: item.role,
+          parts: [{ text: item.parts[0].text }]
+        });
+      }
+    }
+
+    while (conversation.length && conversation[0].role !== "user") {
+      conversation.shift();
+    }
+
+    if (!conversation.length) {
+      return res.status(400).json({
+        success: false,
+        error: "Envie uma mensagem do usuário."
+      });
+    }
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY
         },
-        ...conversation
-      ],
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: SYSTEM_PROMPT }]
+          },
+          contents: conversation,
+          generationConfig: {
+            maxOutputTokens: 800,
+            temperature: 0.7
+          }
+        }),
+        signal: AbortSignal.timeout(45000)
+      }
+    );
 
-      max_tokens: 800,
-      temperature: 0.7
-    });
+    const data = await response.json();
 
-    const reply =
-      response.choices?.[0]?.message?.content?.trim() ||
-      "Desculpe, não consegui responder agora. Podemos tentar novamente?";
+    if (!response.ok) {
+      console.error(
+        "Erro Gemini:",
+        response.status,
+        data.error?.message || "Erro na API"
+      );
+
+      if (response.status === 429) {
+        return res.status(429).json({
+          success: false,
+          error: "Limite do Gemini atingido. Aguarde."
+        });
+      }
+
+      return res.status(502).json({
+        success: false,
+        error: "O Gemini não conseguiu responder."
+      });
+    }
+
+    const reply = data.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
+
+    if (!reply) {
+      return res.status(502).json({
+        success: false,
+        error: "O Gemini não retornou uma resposta."
+      });
+    }
 
     return res.status(200).json({
       success: true,
       assistant: "SALVE!",
+      provider: "Gemini",
+      model: GEMINI_MODEL,
       reply,
       timestamp: new Date().toISOString()
     });
 
   } catch (error) {
-    console.error(
-      "Erro na conversa SALVE:",
-      error.message
-    );
-
-    if (error.status === 429) {
-      return res.status(429).json({
-        success: false,
-        error: "Aguarde um instante antes de enviar outra mensagem."
-      });
-    }
+    console.error("Erro na conversa SALVE:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -293,7 +343,7 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
 });
 
 // =====================================
-// VOZ NEURAL DA SALVE!
+// VOZ NEURAL DA SALVE! - OPENAI
 // =====================================
 
 app.post("/api/voz", voiceLimiter, async (req, res) => {
@@ -301,7 +351,7 @@ app.post("/api/voz", voiceLimiter, async (req, res) => {
     if (!openai) {
       return res.status(503).json({
         success: false,
-        error: "Serviço de voz não configurado."
+        error: "Voz neural não configurada."
       });
     }
 
@@ -314,35 +364,26 @@ app.post("/api/voz", voiceLimiter, async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        error: "Texto inválido. O limite é de 3.000 caracteres."
+        error: "Texto inválido. Limite de 3.000 caracteres."
       });
     }
 
     const audio = await openai.audio.speech.create({
       model: "gpt-4o-mini-tts",
       voice: "coral",
-
       input: text.trim(),
-
       instructions: `
 Fale em português brasileiro.
-
 Você é SALVE!, assistente do Meu Corre.
 
-Sua voz deve transmitir:
-- Acolhimento.
-- Inteligência.
-- Simpatia.
-- Confiança.
-- Naturalidade.
+Transmita acolhimento, inteligência,
+simpatia, confiança e naturalidade.
 
 Utilize entonação de conversa.
 Faça pausas suaves.
-Pronuncie as palavras claramente.
+Pronuncie claramente.
 Evite parecer uma leitura automática.
-Não exagere nas emoções.
       `,
-
       response_format: "mp3",
       speed: 0.95
     });
@@ -361,10 +402,7 @@ Não exagere nas emoções.
     return res.status(200).send(buffer);
 
   } catch (error) {
-    console.error(
-      "Erro na voz SALVE:",
-      error.message
-    );
+    console.error("Erro na voz SALVE:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -374,13 +412,11 @@ Não exagere nas emoções.
 });
 
 // =====================================
-// INTERFACE PRINCIPAL MEU CORRE
+// INTERFACE PRINCIPAL
 // =====================================
 
 app.get("/", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "index.html")
-  );
+  res.sendFile(path.join(__dirname, "index.html"));
 });
 
 // =====================================
@@ -399,10 +435,7 @@ app.use((req, res) => {
 // =====================================
 
 app.use((error, req, res, next) => {
-  console.error(
-    "Erro interno do servidor:",
-    error.message
-  );
+  console.error("Erro interno:", error.message);
 
   if (res.headersSent) {
     return next(error);
@@ -429,7 +462,7 @@ app.use((error, req, res, next) => {
 });
 
 // =====================================
-// INICIALIZAÇÃO DO SERVIDOR
+// INICIALIZAÇÃO
 // =====================================
 
 app.listen(PORT, "0.0.0.0", () => {
@@ -437,14 +470,16 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("MEU CORRE - SERVIDOR ONLINE");
   console.log("--------------------------------");
   console.log(`Porta: ${PORT}`);
-  console.log(`SALVE!: ${openai ? "IA CONFIGURADA" : "IA NÃO CONFIGURADA"}`);
-  console.log(`Modelo: ${CHAT_MODEL}`);
-  console.log(`Voz neural: ${openai ? "DISPONÍVEL" : "INDISPONÍVEL"}`);
+  console.log(
+    `SALVE!: ${GEMINI_API_KEY ? "GEMINI CONFIGURADO" : "GEMINI NÃO CONFIGURADO"}`
+  );
+  console.log(`Cérebro: ${GEMINI_MODEL}`);
+  console.log(
+    `Voz neural: ${openai ? "DISPONÍVEL" : "INDISPONÍVEL"}`
+  );
   console.log("--------------------------------");
 
-  if (allowedOrigins.length === 0) {
-    console.warn(
-      "AVISO: Configure CORS_ORIGIN para liberar seu domínio."
-    );
+  if (!allowedOrigins.length) {
+    console.warn("AVISO: Configure CORS_ORIGIN.");
   }
 });
