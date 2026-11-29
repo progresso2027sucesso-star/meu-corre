@@ -16,7 +16,10 @@ const PORT = process.env.PORT || 3000;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Configurações do servidor
+// =====================================
+// CONFIGURAÇÕES DO SERVIDOR
+// =====================================
+
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
@@ -32,33 +35,51 @@ app.use(cors({
 
 app.use(express.json({ limit: "1mb" }));
 
-// Proteção contra excesso de requisições
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   message: {
+    success: false,
     error: "Muitas solicitações. Aguarde um pouco."
   }
 });
 
 app.use("/api", apiLimiter);
 
-// Verificação de funcionamento
+// =====================================
+// CLIENTE OPENAI
+// =====================================
+
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    })
+  : null;
+
+// =====================================
+// VERIFICAÇÃO DO SERVIDOR
+// =====================================
+
 app.get("/health", (req, res) => {
   res.json({
     status: "online",
     app: "Meu Corre",
     assistant: "SALVE!",
+    chat: Boolean(openai),
+    voice: Boolean(openai),
     timestamp: new Date().toISOString()
   });
 });
 
-// Inteligência artificial SALVE!
+// =====================================
+// INTELIGÊNCIA ARTIFICIAL SALVE!
+// =====================================
+
 app.post("/api/chat", async (req, res) => {
   try {
-    if (!process.env.OPENAI_API_KEY) {
+    if (!openai) {
       return res.status(503).json({
         success: false,
         error: "Inteligência artificial não configurada."
@@ -103,10 +124,6 @@ app.post("/api/chat", async (req, res) => {
       });
     }
 
-    const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY
-    });
-
     const response = await openai.chat.completions.create({
       model: process.env.OPENAI_MODEL || "gpt-4o-mini",
       messages: [
@@ -115,7 +132,7 @@ app.post("/api/chat", async (req, res) => {
           content: `
 Você é SALVE!, a assistente inteligente do Meu Corre.
 
-Fale em português brasileiro.
+Fale em português brasileiro natural.
 Seja acolhedora, educada e espontânea.
 Cumprimente conforme o horário quando apropriado.
 Tenha paciência, humor leve e empatia.
@@ -144,21 +161,93 @@ Peça confirmação antes de ações sensíveis.
     });
 
   } catch (error) {
-    console.error("Erro na API SALVE!:", error.message);
+    console.error("Erro na API SALVE:", error.message);
 
     return res.status(500).json({
       success: false,
-      error: "Não foi possível conversar com SALVE! agora."
+      error: "Não foi possível conversar com SALVE agora."
     });
   }
 });
 
-// Página principal: index.html na raiz do projeto
+// =====================================
+// VOZ NEURAL DA SALVE!
+// =====================================
+
+app.post("/api/voz", async (req, res) => {
+  try {
+    if (!openai) {
+      return res.status(503).json({
+        success: false,
+        error: "Serviço de voz não configurado."
+      });
+    }
+
+    const { text } = req.body;
+
+    if (
+      typeof text !== "string" ||
+      !text.trim() ||
+      text.length > 3000
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: "Texto inválido ou muito longo."
+      });
+    }
+
+    const audio = await openai.audio.speech.create({
+      model: "gpt-4o-mini-tts",
+      voice: "coral",
+      input: text.trim(),
+      instructions: `
+Fale em português brasileiro.
+Sua personalidade é acolhedora, inteligente,
+espontânea, educada e confiante.
+Use entonação natural, ritmo de conversa,
+pausas suaves e pronúncia clara.
+Demonstre simpatia sem exagerar.
+Evite soar como uma leitura automática.
+      `,
+      response_format: "mp3",
+      speed: 0.95
+    });
+
+    const buffer = Buffer.from(
+      await audio.arrayBuffer()
+    );
+
+    res.set({
+      "Content-Type": "audio/mpeg",
+      "Content-Length": buffer.length,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+
+    return res.send(buffer);
+
+  } catch (error) {
+    console.error("Erro na voz neural SALVE:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      error: "Não consegui gerar a voz da SALVE."
+    });
+  }
+});
+
+// =====================================
+// PÁGINA PRINCIPAL
+// =====================================
+
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// Tratamento de rotas inexistentes
+// =====================================
+// ROTAS INEXISTENTES
+// =====================================
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -166,7 +255,11 @@ app.use((req, res) => {
   });
 });
 
-// Inicialização do Meu Corre
+// =====================================
+// INICIALIZAÇÃO
+// =====================================
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Meu Corre online na porta ${PORT}`);
+  console.log("SALVE! pronta para conversar.");
 });
