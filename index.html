@@ -4,1059 +4,766 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101010">
-<title>Meu Corre - SALVE IA</title>
+<meta name="theme-color" content="#080808">
+<title>Meu Corre | SALVE!</title>
 
 <style>
-:root{
- --gold:#f5c542;
- --bg:#101010;
- --card:#1d1d1d;
- --muted:#aaa;
- --green:#42d695;
- --red:#ff6868;
-}
-*{box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
+
 body{
- margin:0;background:var(--bg);color:white;
+ background:#080808;
+ color:#fff;
  font-family:Arial,sans-serif;
  min-height:100vh;
+ overflow:hidden;
 }
-button,input,select{
- font:inherit;border:0;border-radius:12px;
- padding:13px;
+
+.app{
+ max-width:500px;
+ height:100dvh;
+ margin:auto;
+ display:flex;
+ flex-direction:column;
+ padding:22px 20px;
 }
-button{
- background:var(--gold);color:#171717;
- font-weight:bold;cursor:pointer;
-}
-button:active{transform:scale(.98)}
-input,select{
- background:#303030;color:white;width:100%;
- margin:6px 0;
-}
+
 header{
- padding:15px;display:flex;justify-content:space-between;
- align-items:center;border-bottom:1px solid #40351d;
-}
-.logo{font-size:21px;font-weight:bold;color:var(--gold)}
-main{max-width:600px;margin:auto;padding:13px}
-.card{
- background:var(--card);border:1px solid #40351d;
- border-radius:18px;padding:16px;margin-bottom:12px;
-}
-.gold{color:var(--gold)}
-.green{color:var(--green)}
-.red{color:var(--red)}
-.muted{color:var(--muted);font-size:12px}
-.small{font-size:11px;color:var(--muted)}
-.value{font-size:25px;font-weight:bold}
-.full{width:100%;margin-top:8px}
-.secondary{background:#343434;color:white}
-.danger{background:#632d2d;color:white}
-.assistant{text-align:center;padding:22px 15px}
-.orb{
- width:112px;height:112px;border-radius:50%;
- display:grid;place-items:center;margin:10px auto 17px;
- font-size:46px;color:#332600;
- background:linear-gradient(135deg,#fff9ce,#f5c542,#936000);
- box-shadow:0 0 35px #f5c54266;
-}
-.orb.active{animation:pulse 2s infinite}
-@keyframes pulse{
- 50%{box-shadow:0 0 55px #f5c542}
-}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.progress{
- height:9px;background:#333;border-radius:20px;
- overflow:hidden;margin-top:10px;
-}
-.progress div{height:100%;background:var(--gold);width:0}
-.quick{
- display:grid;grid-template-columns:repeat(4,1fr);
- gap:8px;margin:12px 0;
-}
-.quick button{
- background:#252525;color:white;
- border:1px solid #40351d;
- padding:12px 3px;font-size:11px;
- min-height:65px;
-}
-.quick button span{display:block;font-size:21px;margin-bottom:5px}
-#resposta{
- background:#28251c;border:1px solid #54451f;
- padding:12px;border-radius:12px;
- color:var(--gold);font-size:13px;
- margin-top:12px;min-height:40px;
- text-align:left;
-}
-#painel{
- display:none;position:fixed;inset:0;z-index:20;
- background:#000b;align-items:flex-end;
-}
-#painel.aberto{display:flex}
-.modal{
- width:100%;max-width:600px;margin:auto;
- max-height:88vh;overflow-y:auto;
- background:#181818;border:1px solid #57451c;
- border-radius:22px 22px 0 0;
- padding:18px;
- animation:subir .2s ease;
-}
-@keyframes subir{
- from{transform:translateY(50px);opacity:0}
- to{transform:translateY(0);opacity:1}
-}
-.modalHead{
- display:flex;justify-content:space-between;
- align-items:center;margin-bottom:16px;
-}
-.fechar{
- background:#343434;color:white;
- padding:9px 14px;
-}
-.item{
- padding:12px 0;border-bottom:1px solid #383838;
- font-size:13px;display:flex;
- justify-content:space-between;gap:10px;
+ display:flex;
+ justify-content:space-between;
  align-items:center;
 }
-.item:last-child{border:0}
-.item button{padding:8px;font-size:11px}
-.badge{
- display:inline-block;border:1px solid var(--gold);
- color:var(--gold);padding:5px 9px;
- border-radius:20px;font-size:10px;
+
+.logo{
+ color:#e9bd59;
+ font-size:19px;
+ font-weight:bold;
+ letter-spacing:3px;
 }
-footer{text-align:center;color:#666;padding:20px;font-size:11px}
+
+.online{
+ color:#a9c68c;
+ font-size:11px;
+}
+
+.stage{
+ flex:1;
+ min-height:0;
+ position:relative;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+}
+
+#avatar{
+ width:100%;
+ height:100%;
+ min-height:300px;
+ position:absolute;
+ inset:0;
+}
+
+.identity{
+ position:absolute;
+ bottom:12%;
+ z-index:2;
+ text-align:center;
+ pointer-events:none;
+}
+
+.identity h1{
+ color:#edc76c;
+ font-size:30px;
+ letter-spacing:7px;
+ text-shadow:0 0 20px #d9a83d66;
+}
+
+.status{
+ margin-top:10px;
+ color:#b6a47d;
+ font-size:13px;
+}
+
+.message{
+ min-height:55px;
+ max-height:90px;
+ overflow:auto;
+ text-align:center;
+ color:#ddd;
+ line-height:1.5;
+ font-size:14px;
+ padding:8px;
+}
+
+.controls{
+ display:flex;
+ gap:10px;
+ justify-content:center;
+ padding:12px 0 5px;
+}
+
+button{
+ border:1px solid #d5aa4c;
+ border-radius:28px;
+ padding:14px 20px;
+ background:linear-gradient(135deg,#f1d17c,#b78327);
+ color:#151008;
+ font-weight:bold;
+ cursor:pointer;
+}
+
+button.secondary{
+ background:#211b10;
+ color:#e8bd58;
+}
+
+footer{
+ text-align:center;
+ color:#766b52;
+ font-size:10px;
+ padding:8px 0;
+}
 </style>
 </head>
 
 <body>
+<div class="app">
 
 <header>
- <div class="logo">💎 MEU CORRE</div>
- <span class="badge">SALVE IA</span>
+ <div class="logo">MEU CORRE</div>
+ <div class="online">● SALVE! ONLINE</div>
 </header>
 
-<main>
+<main class="stage">
+ <div id="avatar"></div>
 
-<!-- ÚNICA TELA PRINCIPAL -->
-<section class="card assistant">
-
- <div class="orb" id="orb">✦</div>
-
- <h2>Olá, eu sou a <span class="gold" id="nomeTitulo">SALVE</span></h2>
-
- <p id="saudacao" class="muted">Sua parceira no corre!</p>
-
- <p id="status" class="gold">Estou pronta para ajudar.</p>
-
- <button class="full" id="btnVoz" onclick="ativarVoz()">
- 🎙️ CONVERSAR COM A SALVE
- </button>
-
- <button class="full secondary" onclick="alternarSilencio()">
- 🔇 ATIVAR / DESATIVAR VOZ
- </button>
-
- <input id="comando" placeholder="Digite o que você precisa...">
-
- <button class="full" onclick="enviarComando()">ENVIAR COMANDO</button>
-
- <div id="resposta">Pode falar comigo. Estou aqui!</div>
-
- <p class="small">Ativação: SALVE! • Alternativa: Gaaiz</p>
-
-</section>
-
-<!-- RESUMO -->
-<section class="grid">
- <div class="card">
-  <p class="muted">GANHOS DE HOJE</p>
-  <div class="value gold" id="ganhos">R$ 0,00</div>
+ <div class="identity">
+  <h1>SALVE!</h1>
+  <div class="status" id="status">
+   Estou aqui com você.
+  </div>
  </div>
- <div class="card">
-  <p class="muted">DESPESAS DE HOJE</p>
-  <div class="value red" id="despesas">R$ 0,00</div>
- </div>
-</section>
+</main>
 
-<section class="card">
- <p class="muted">SALDO LÍQUIDO DE HOJE</p>
- <div class="value gold" id="saldo">R$ 0,00</div>
- <div class="progress"><div id="barra"></div></div>
- <p class="small" id="metaResumo">Meta diária: R$ 200,00</p>
-</section>
+<div class="message" id="message">
+ Sua assistente está pronta para conversar.
+</div>
 
-<!-- ATALHOS -->
-<div class="quick">
- <button onclick="abrir('financeiro')"><span>💰</span>Finanças</button>
- <button onclick="abrir('pay')"><span>💎</span>Meu Pay</button>
- <button onclick="abrir('veiculo')"><span>🏍️</span>Veículo</button>
- <button onclick="abrir('rota')"><span>📍</span>Rotas</button>
- <button onclick="abrir('manutencao')"><span>🔧</span>Manutenção</button>
- <button onclick="abrir('lembretes')"><span>⏰</span>Lembretes</button>
- <button onclick="abrir('meta')"><span>🎯</span>Metas</button>
- <button onclick="abrir('config')"><span>⚙️</span>Ajustes</button>
+<div class="controls">
+ <button id="mic">ATIVAR MICROFONE</button>
+ <button class="secondary" id="test">TESTAR VOZ</button>
 </div>
 
 <footer>
-MEU CORRE • SALVE IA • TUDO NO SEU COMANDO 💎
+ MEU CORRE • SUA ASSISTENTE INTELIGENTE
 </footer>
 
-</main>
-
-<!-- PAINEL FLUTUANTE: NÃO TROCA DE PÁGINA -->
-<div id="painel" onclick="fecharFora(event)">
- <div class="modal">
-  <div class="modalHead">
-   <h3 id="tituloPainel" class="gold">Meu Corre</h3>
-   <button class="fechar" onclick="fechar()">✕</button>
-  </div>
-  <div id="conteudoPainel"></div>
- </div>
 </div>
 
-<script>
-"use strict";
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-/* DADOS */
+/* =================================
+   CENA 3D DA SALVE!
+================================= */
 
-const PADRAO={
- lancamentos:[],
- meta:200,
- veiculo:"Moto elétrica",
- nome:"SALVE",
- ativacao:"SALVE",
- ativacao2:"Gaaiz",
- pay:{saldo:0,historico:[]},
- manutencoes:[],
- lembretes:[]
-};
+const container=document.getElementById('avatar');
 
-function carregar(){
- try{
-  const x=JSON.parse(localStorage.getItem("meucorre")||"{}");
-  return {
-   ...PADRAO,...x,
-   pay:{...PADRAO.pay,...(x.pay||{})}
-  };
- }catch(e){
-  return JSON.parse(JSON.stringify(PADRAO));
- }
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(
+ 35,1,0.1,100
+);
+
+camera.position.set(0,1.35,6.8);
+camera.lookAt(0,1.15,0);
+
+const renderer=new THREE.WebGLRenderer({
+ antialias:true,
+ alpha:true
+});
+
+renderer.setPixelRatio(
+ Math.min(window.devicePixelRatio,2)
+);
+
+renderer.setSize(
+ container.clientWidth,
+ container.clientHeight
+);
+
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.25;
+
+container.appendChild(renderer.domElement);
+
+/* Iluminação */
+
+scene.add(new THREE.HemisphereLight(
+ 0xffe7b5,0x17101c,2
+));
+
+const keyLight=new THREE.DirectionalLight(
+ 0xffe3a0,3
+);
+keyLight.position.set(3,5,5);
+scene.add(keyLight);
+
+const fillLight=new THREE.PointLight(
+ 0xc18b35,35,10
+);
+fillLight.position.set(-3,2,3);
+scene.add(fillLight);
+
+const rimLight=new THREE.PointLight(
+ 0xffc64c,45,8
+);
+rimLight.position.set(0,3,-2);
+scene.add(rimLight);
+
+/* Materiais */
+
+const gold=new THREE.MeshStandardMaterial({
+ color:0xd6a638,
+ metalness:0.8,
+ roughness:0.25
+});
+
+const black=new THREE.MeshStandardMaterial({
+ color:0x151515,
+ metalness:0.45,
+ roughness:0.38
+});
+
+const skin=new THREE.MeshStandardMaterial({
+ color:0xdcae91,
+ roughness:0.65
+});
+
+const hair=new THREE.MeshStandardMaterial({
+ color:0x21150f,
+ roughness:0.42
+});
+
+const white=new THREE.MeshStandardMaterial({
+ color:0xf5eee4
+});
+
+const iris=new THREE.MeshStandardMaterial({
+ color:0x805126,
+ metalness:0.25
+});
+
+const dark=new THREE.MeshStandardMaterial({
+ color:0x170d0b
+});
+
+/* Utilitários */
+
+function sphere(parent,material,x,y,z,sx,sy,sz){
+ const mesh=new THREE.Mesh(
+  new THREE.SphereGeometry(1,32,24),
+  material
+ );
+ mesh.position.set(x,y,z);
+ mesh.scale.set(sx,sy,sz);
+ parent.add(mesh);
+ return mesh;
 }
 
-let dados=carregar();
-let reconhecimento=null;
-let ouvindo=false;
-let falando=false;
-let silencioso=true;
-let reinicio=null;
-let aguardando=null;
+function capsule(parent,material,x,y,z,r,length){
+ const mesh=new THREE.Mesh(
+  new THREE.CapsuleGeometry(r,length,6,16),
+  material
+ );
+ mesh.position.set(x,y,z);
+ parent.add(mesh);
+ return mesh;
+}
 
-const $=id=>document.getElementById(id);
+function cylinderBetween(parent,material,a,b,r){
+ const start=new THREE.Vector3(...a);
+ const end=new THREE.Vector3(...b);
+ const direction=new THREE.Vector3().subVectors(end,start);
+ const mesh=new THREE.Mesh(
+  new THREE.CylinderGeometry(r,r,direction.length(),16),
+  material
+ );
+ mesh.position.copy(start).add(end).multiplyScalar(.5);
+ mesh.quaternion.setFromUnitVectors(
+  new THREE.Vector3(0,1,0),
+  direction.normalize()
+ );
+ parent.add(mesh);
+ return mesh;
+}
 
-function dinheiro(v){
- return Number(v||0).toLocaleString("pt-BR",{
-  style:"currency",currency:"BRL"
+/* Personagem */
+
+const character=new THREE.Group();
+scene.add(character);
+
+character.position.y=-1.45;
+
+/* Halo dourado */
+
+const halo=new THREE.Mesh(
+ new THREE.TorusGeometry(1.45,.012,8,100),
+ new THREE.MeshBasicMaterial({
+  color:0xb98b36,
+  transparent:true,
+  opacity:.5
+ })
+);
+halo.position.set(0,2.0,-.8);
+character.add(halo);
+
+/* Pernas */
+
+const leftLeg=new THREE.Group();
+const rightLeg=new THREE.Group();
+
+leftLeg.position.set(-.23,.65,0);
+rightLeg.position.set(.23,.65,0);
+
+character.add(leftLeg,rightLeg);
+
+capsule(leftLeg,black,0,-.42,0,.14,.65);
+capsule(rightLeg,black,0,-.42,0,.14,.65);
+
+sphere(leftLeg,gold,0,-.84,.08,.16,.045,.22);
+sphere(rightLeg,gold,0,-.84,.08,.16,.045,.22);
+
+sphere(leftLeg,black,0,-.91,.13,.18,.10,.3);
+sphere(rightLeg,black,0,-.91,.13,.18,.10,.3);
+
+/* Tronco */
+
+const torso=new THREE.Group();
+torso.position.set(0,1.35,0);
+character.add(torso);
+
+capsule(torso,black,0,0,0,.34,.65);
+
+sphere(torso,black,0,-.38,0,.34,.22,.23);
+
+/* Detalhes do uniforme */
+
+const chestLine=new THREE.Mesh(
+ new THREE.TorusGeometry(.25,.018,8,60),
+ gold
+);
+chestLine.position.set(0,.12,.27);
+torso.add(chestLine);
+
+sphere(torso,gold,0,.18,.34,.055,.055,.025);
+
+/* Braços articulados */
+
+const arms=[];
+
+function createArm(side){
+
+ const pivot=new THREE.Group();
+ pivot.position.set(side*.42,.22,0);
+ torso.add(pivot);
+
+ capsule(pivot,black,side*.04,-.29,0,.105,.43);
+
+ const elbow=-.58;
+
+ sphere(pivot,gold,side*.04,elbow,0,.11,.11,.11);
+
+ capsule(pivot,black,side*.04,-.83,.01,.09,.38);
+
+ const hand=sphere(
+  pivot,skin,side*.04,-1.09,.04,.105,.14,.09
+ );
+
+ sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);
+
+ arms.push({pivot,side,hand});
+ return pivot;
+}
+
+createArm(-1);
+createArm(1);
+
+/* Pescoço */
+
+capsule(character,skin,0,2.03,0,.105,.22);
+
+/* Cabeça */
+
+const head=new THREE.Group();
+head.position.set(0,2.47,0);
+character.add(head);
+
+sphere(head,skin,0,0,0,.39,.49,.34);
+
+/* Cabelos */
+
+sphere(head,hair,0,.18,-.13,.41,.43,.34);
+sphere(head,hair,0,.43,-.02,.40,.22,.35);
+
+/* Franja */
+
+sphere(head,hair,-.17,.30,.22,.22,.19,.13);
+sphere(head,hair,.12,.34,.22,.25,.15,.13);
+
+/* Laterais do cabelo */
+
+sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
+sphere(head,hair,.36,-.12,-.02,.11,.42,.19);
+
+/* Olhos */
+
+const eyes=[];
+
+[-1,1].forEach(side=>{
+
+ sphere(head,white,side*.145,.06,.295,.092,.075,.045);
+
+ const eye=sphere(
+  head,iris,side*.145,.06,.335,.047,.052,.02
+ );
+
+ sphere(
+  head,dark,side*.145,.06,.352,.023,.03,.012
+ );
+
+ sphere(
+  head,white,side*.13,.08,.365,.012,.012,.008
+ );
+
+ eyes.push(eye);
+
+ /* Sobrancelhas */
+
+ sphere(
+  head,hair,side*.145,.17,.30,.10,.025,.025
+ );
+});
+
+/* Nariz */
+
+sphere(head,skin,0,-.02,.35,.055,.10,.065);
+
+/* Boca animada */
+
+const mouth=sphere(
+ head,dark,0,-.20,.315,.105,.018,.025
+);
+
+/* Orelhas */
+
+sphere(head,skin,-.39,-.02,0,.075,.12,.07);
+sphere(head,skin,.39,-.02,0,.075,.12,.07);
+
+/* Brincos */
+
+sphere(head,gold,-.41,-.13,.04,.035,.045,.035);
+sphere(head,gold,.41,-.13,.04,.035,.045,.035);
+
+/* Animações */
+
+let estado='idle';
+let clock=new THREE.Clock();
+let blink=0;
+
+function mudarEstado(novo){
+ estado=novo;
+}
+
+function animar(){
+
+ requestAnimationFrame(animar);
+
+ const t=clock.getElapsedTime();
+
+ /* Respiração */
+
+ torso.position.y=1.35+Math.sin(t*2)*.018;
+ torso.scale.y=1+Math.sin(t*2)*.012;
+
+ /* Movimento natural da cabeça */
+
+ head.rotation.y=Math.sin(t*.6)*.045;
+ head.rotation.z=Math.sin(t*.8)*.018;
+
+ /* Movimento dos braços */
+
+ arms.forEach(({pivot,side},i)=>{
+
+  let target=0;
+
+  if(estado==='ouvindo'){
+   target=side*.08;
+  }
+
+  if(estado==='pensando'){
+   target=side*.18;
+  }
+
+  if(estado==='falando'){
+   target=side*.15+Math.sin(t*3+i)*.08;
+  }
+
+  if(estado==='gesto'){
+   target=side===1?-.85:.08;
+  }
+
+  pivot.rotation.z +=
+   (target-pivot.rotation.z)*.06;
  });
-}
 
-function hoje(){
- return new Date().toLocaleDateString("en-CA");
-}
+ /* Movimento da boca */
 
-function salvar(){
- try{
-  localStorage.setItem("meucorre",JSON.stringify(dados));
-  atualizar();
- }catch(e){
-  responder("Não consegui salvar os dados no aparelho.");
+ const abertura=estado==='falando'
+  ? .02+Math.abs(Math.sin(t*11))*.075
+  : .018;
+
+ mouth.scale.y=abertura;
+
+ /* Piscar */
+
+ if(Math.sin(t*1.3)>0.997){
+  blink=.15;
  }
-}
 
-function totais(){
- let g=0,d=0;
- dados.lancamentos.forEach(x=>{
-  if((x.data||"").slice(0,10)!==hoje())return;
-  if(x.tipo==="ganho")g+=Number(x.valor);
-  else d+=Number(x.valor);
+ blink=Math.max(0,blink-.025);
+
+ eyes.forEach(eye=>{
+  eye.scale.y=.052*(1-blink);
  });
- return {g,d,s:g-d};
+
+ halo.rotation.z=Math.sin(t*.2)*.08;
+
+ renderer.render(scene,camera);
 }
 
-function atualizar(){
- const t=totais();
+animar();
 
- $("ganhos").textContent=dinheiro(t.g);
- $("despesas").textContent=dinheiro(t.d);
- $("saldo").textContent=dinheiro(t.s);
+/* Ajuste de tela */
 
- const percentual=dados.meta>0?
- Math.min(100,t.g/dados.meta*100):0;
+function resize(){
 
- $("barra").style.width=percentual+"%";
- $("metaResumo").textContent=
- "Meta diária: "+dinheiro(dados.meta)+
- " • "+Math.round(percentual)+"% alcançado";
+ const w=container.clientWidth;
+ const h=container.clientHeight;
 
- $("nomeTitulo").textContent=dados.nome;
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+
+ renderer.setSize(w,h);
 }
 
-/* RESPOSTAS E VOZ */
+window.addEventListener('resize',resize);
 
-function responder(texto){
- $("resposta").textContent=texto;
- $("status").textContent=texto;
+/* =================================
+   VOZ DA SALVE!
+================================= */
 
- if(silencioso||!("speechSynthesis" in window))return;
+const statusEl=document.getElementById('status');
+const messageEl=document.getElementById('message');
+const micButton=document.getElementById('mic');
 
- falando=true;
+const SpeechRecognition=
+ window.SpeechRecognition ||
+ window.webkitSpeechRecognition;
 
- if(reconhecimento){
-  try{reconhecimento.stop()}catch(e){}
+let recognition=null;
+let listening=false;
+let speaking=false;
+let restartTimer=null;
+
+function status(text,state='idle'){
+ statusEl.textContent=text;
+ mudarEstado(state);
+}
+
+function speak(text){
+
+ speaking=true;
+
+ if(recognition){
+  try{recognition.abort()}catch(e){}
  }
 
  speechSynthesis.cancel();
 
- const fala=new SpeechSynthesisUtterance(texto);
- fala.lang="pt-BR";
- fala.rate=1;
- fala.pitch=1.05;
+ status('SALVE! está falando...','falando');
+ messageEl.textContent='SALVE!: '+text;
 
- fala.onend=()=>{
-  falando=false;
-  reiniciar();
- };
- fala.onerror=()=>{
-  falando=false;
-  reiniciar();
+ const utterance=new SpeechSynthesisUtterance(text);
+
+ utterance.lang='pt-BR';
+ utterance.rate=1;
+ utterance.pitch=1.02;
+
+ utterance.onend=()=>{
+  speaking=false;
+
+  if(listening){
+   startListening();
+  }else{
+   status('Estou aqui com você.');
+  }
  };
 
- speechSynthesis.speak(fala);
+ utterance.onerror=()=>{
+  speaking=false;
+  if(listening) startListening();
+ };
+
+ speechSynthesis.speak(utterance);
 }
 
-function cumprimentar(){
- const h=new Date().getHours();
- const hora=h>=5&&h<12?"Bom dia":
- h>=12&&h<18?"Boa tarde":
- h>=18?"Boa noite":"Boa madrugada";
+function command(text){
 
- $("saudacao").textContent=hora+
- "! Sua parceira está pronta para o corre.";
-}
+ messageEl.textContent='Você: '+text;
+ status('Estou pensando...','pensando');
 
-function prepararReconhecimento(){
- const SR=window.SpeechRecognition||
- window.webkitSpeechRecognition;
-
- if(!SR){
-  responder("Seu navegador não oferece reconhecimento de voz.");
-  return false;
+ if(text.includes('que horas')){
+  const h=new Date().toLocaleTimeString(
+   'pt-BR',{hour:'2-digit',minute:'2-digit'}
+  );
+  speak('Agora são '+h);
+  return;
  }
 
- if(reconhecimento)return true;
-
- reconhecimento=new SR();
- reconhecimento.lang="pt-BR";
- reconhecimento.continuous=true;
- reconhecimento.interimResults=false;
-
- reconhecimento.onstart=()=>{
-  ouvindo=true;
-  $("orb").classList.add("active");
-  $("status").textContent="Estou ouvindo você...";
- };
-
- reconhecimento.onresult=e=>{
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   if(e.results[i].isFinal){
-    processar(e.results[i][0].transcript);
-   }
-  }
- };
-
- reconhecimento.onerror=e=>{
-  ouvindo=false;
-  if(e.error==="not-allowed"){
-   $("btnVoz").style.display="block";
-   responder("Permita o uso do microfone nas configurações.");
-  }
- };
-
- reconhecimento.onend=()=>{
-  ouvindo=false;
-  $("orb").classList.remove("active");
-  reiniciar();
- };
-
- return true;
-}
-
-function ativarVoz(){
- silencioso=false;
- if(!prepararReconhecimento())return;
- iniciarEscuta();
-}
-
-function iniciarEscuta(){
- if(!reconhecimento||ouvindo||silencioso||falando)return;
- try{reconhecimento.start()}catch(e){}
-}
-
-function reiniciar(){
- clearTimeout(reinicio);
- if(reconhecimento&&!silencioso&&!falando){
-  reinicio=setTimeout(iniciarEscuta,1200);
+ if(text.includes('que dia') || text.includes('data')){
+  const d=new Date().toLocaleDateString('pt-BR');
+  speak('Hoje é '+d);
+  return;
  }
+
+ if(text.includes('seu nome')){
+  speak('Eu sou a SALVE, sua assistente do Meu Corre!');
+  return;
+ }
+
+ if(text.includes('quem é você')){
+  speak('Sou a SALVE! Estou aqui para ajudar você no Meu Corre.');
+  return;
+ }
+
+ if(text.includes('como você está')){
+  speak('Estou muito bem! E pronta para ajudar você.');
+  return;
+ }
+
+ speak(
+  'Entendi. Ainda preciso conectar minha inteligência artificial ao servidor para conversar sobre qualquer assunto. Mas estou aqui!'
+ );
 }
 
-function alternarSilencio(){
- silencioso=!silencioso;
+function onResult(event){
 
- if(silencioso){
-  clearTimeout(reinicio);
-  if(reconhecimento){
-   try{reconhecimento.stop()}catch(e){}
+ const result=event.results[event.results.length-1];
+ const text=result[0].transcript.toLowerCase().trim();
+
+ const wakeWords=['salve','gaaiz','gaiz'];
+
+ const wake=wakeWords.some(word=>text.includes(word));
+
+ if(!wake) return;
+
+ const commandText=text
+  .replace(/salve/gi,'')
+  .replace(/gaaiz/gi,'')
+  .replace(/gaiz/gi,'')
+  .replace(/[,.!?]/g,'')
+  .trim();
+
+ if(!commandText){
+  speak('Opa! Estou aqui. Pode falar!');
+  return;
+ }
+
+ command(commandText);
+}
+
+function startListening(){
+
+ if(!SpeechRecognition){
+  status('Reconhecimento de voz indisponível.');
+  return;
+ }
+
+ if(!listening || speaking) return;
+
+ clearTimeout(restartTimer);
+
+ recognition=new SpeechRecognition();
+ recognition.lang='pt-BR';
+ recognition.continuous=true;
+ recognition.interimResults=false;
+
+ recognition.onstart=()=>{
+  status('Estou ouvindo você...','ouvindo');
+  micButton.textContent='DESLIGAR MICROFONE';
+ };
+
+ recognition.onresult=onResult;
+
+ recognition.onerror=(event)=>{
+  if(event.error==='not-allowed'){
+   listening=false;
+   status('Permita o acesso ao microfone.');
+   micButton.textContent='ATIVAR MICROFONE';
   }
-  if("speechSynthesis" in window)speechSynthesis.cancel();
-  falando=false;
-  responder("Modo silencioso ativado.");
+ };
+
+ recognition.onend=()=>{
+  if(listening && !speaking){
+   restartTimer=setTimeout(startListening,800);
+  }
+ };
+
+ try{
+  recognition.start();
+ }catch(e){}
+}
+
+micButton.onclick=()=>{
+
+ if(!SpeechRecognition){
+  status('Este navegador não suporta reconhecimento de voz.');
+  return;
+ }
+
+ if(listening){
+
+  listening=false;
+  clearTimeout(restartTimer);
+
+  try{recognition.abort()}catch(e){}
+
+  speechSynthesis.cancel();
+  speaking=false;
+
+  micButton.textContent='ATIVAR MICROFONE';
+  status('Microfone desligado.');
+
  }else{
-  if(!reconhecimento)prepararReconhecimento();
-  responder("Voltei! Pode falar comigo.");
-  iniciarEscuta();
+
+  listening=true;
+  startListening();
+
  }
-}
+};
 
-/* PAINEL ÚNICO */
+document.getElementById('test').onclick=()=>{
+ speak('Olá! Eu sou a SALVE. Que bom ter você aqui. Como posso ajudar?');
+};
 
-function abrir(tipo){
- const titulos={
- financeiro:"💰 Finanças",
- pay:"💎 Meu Corre Pay",
- veiculo:"🏍️ Meu veículo",
- rota:"📍 Navegação",
- manutencao:"🔧 Manutenção",
- lembretes:"⏰ Lembretes",
- meta:"🎯 Minha meta",
- config:"⚙️ Configurações",
- historico:"📊 Histórico",
- backup:"📦 Meus dados"
- };
-
- $("tituloPainel").textContent=titulos[tipo]||"Meu Corre";
- $("conteudoPainel").replaceChildren();
-
- const funcoes={
- financeiro:pFinanceiro,
- pay:pPay,
- veiculo:pVeiculo,
- rota:pRota,
- manutencao:pManutencao,
- lembretes:pLembretes,
- meta:pMeta,
- config:pConfig,
- historico:pHistorico,
- backup:pBackup
- };
-
- if(funcoes[tipo])funcoes[tipo]();
-
- $("painel").classList.add("aberto");
-}
-
-function fechar(){
- $("painel").classList.remove("aberto");
-}
-
-function fecharFora(e){
- if(e.target===$("painel"))fechar();
-}
-
-function campo(id,placeholder,type="text"){
- const i=document.createElement("input");
- i.id=id;
- i.placeholder=placeholder;
- i.type=type;
- if(type==="number")i.step="0.01";
- return i;
-}
-
-function botao(texto,acao,classe=""){
- const b=document.createElement("button");
- b.className="full "+classe;
- b.textContent=texto;
- b.onclick=acao;
- return b;
-}
-
-function titulo(texto){
- const h=document.createElement("h3");
- h.textContent=texto;
- $("conteudoPainel").appendChild(h);
-}
-
-function adicionar(elemento){
- $("conteudoPainel").appendChild(elemento);
-}
-
-/* FINANÇAS */
-
-function pFinanceiro(){
- titulo("Registrar movimentação");
-
- const tipo=document.createElement("select");
- tipo.id="fTipo";
- tipo.innerHTML=
- '<option value="ganho">Ganho</option>'+
- '<option value="despesa">Despesa</option>';
- adicionar(tipo);
-
- adicionar(campo("fValor","Valor em reais","number"));
- adicionar(campo("fDesc","Descrição"));
-
- adicionar(botao("REGISTRAR",()=>{
-  registrarFinanceiro(
-   $("fTipo").value,
-   $("fValor").value,
-   $("fDesc").value
-  );
-  abrir("financeiro");
- }));
-
- titulo("Resumo de hoje");
-
- const t=totais();
- adicionarTexto(
-  "Ganhos: "+dinheiro(t.g)+
-  " | Despesas: "+dinheiro(t.d)+
-  " | Líquido: "+dinheiro(t.s)
- );
-
- adicionar(botao("VER HISTÓRICO",()=>abrir("historico"),"secondary"));
-}
-
-function registrarFinanceiro(tipo,valor,descricao){
- const v=Number(valor);
- if(!Number.isFinite(v)||v<=0||!descricao.trim()){
-  responder("Confira o valor e a descrição.");
-  return;
+window.addEventListener('beforeunload',()=>{
+ if(recognition){
+  try{recognition.abort()}catch(e){}
  }
-
- dados.lancamentos.push({
-  tipo,valor:v,
-  descricao:descricao.trim(),
-  data:new Date().toISOString()
- });
-
- salvar();
- responder("Movimentação registrada!");
-}
-
-function pHistorico(){
- titulo("Histórico financeiro");
-
- const lista=$("conteudoPainel");
-
- dados.lancamentos.slice().reverse().forEach((x,i)=>{
-  const div=document.createElement("div");
-  div.className="item";
-  const txt=document.createElement("span");
-  txt.textContent=(x.tipo==="ganho"?"🟢 ":"🔴 ")+
-  x.descricao+" — "+dinheiro(x.valor);
-
-  const btn=document.createElement("button");
-  btn.className="danger";
-  btn.textContent="Excluir";
-  btn.onclick=()=>{
-   if(!confirm("Excluir este lançamento?"))return;
-   dados.lancamentos.splice(dados.lancamentos.length-1-i,1);
-   salvar();
-   abrir("historico");
-  };
-
-  div.append(txt,btn);
-  lista.appendChild(div);
- });
- if(!dados.lancamentos.length)adicionarTexto("Nenhum lançamento ainda.");
-}
-
-/* PAY DEMONSTRATIVO */
-
-function pPay(){
- titulo("Carteira demonstrativa");
- adicionarTexto("Saldo de teste: "+dinheiro(dados.pay.saldo));
-
- adicionar(campo("payValor","Valor em reais","number"));
- adicionar(botao("SIMULAR RECEBIMENTO",()=>{
-  const v=Number($("payValor").value);
-  if(!Number.isFinite(v)||v<=0){
-   responder("Informe um valor válido.");
-   return;
-  }
-  dados.pay.saldo+=v;
-  dados.pay.historico.push({
-   tipo:"Recebimento",
-   descricao:"Crédito demonstrativo",
-   valor:v,
-   data:new Date().toISOString()
-  });
-  salvar();
-  responder("Crédito demonstrativo adicionado.");
-  abrir("pay");
- }));
-
- titulo("Pix demonstrativo");
- adicionar(campo("payChave","Chave Pix fictícia"));
- adicionar(campo("payEnviar","Valor a simular","number"));
-
- adicionar(botao("SIMULAR ENVIO",()=>{
-  const chave=$("payChave").value.trim();
-  const v=Number($("payEnviar").value);
-
-  if(!chave||!Number.isFinite(v)||v<=0){
-   responder("Confira a chave e o valor.");
-   return;
-  }
-  if(v>dados.pay.saldo){
-   responder("Saldo demonstrativo insuficiente.");
-   return;
-  }
-  if(!confirm("Simular envio de "+dinheiro(v)+
-  "? Nenhum Pix real será realizado."))return;
-
-  dados.pay.saldo-=v;
-  dados.pay.historico.push({
-   tipo:"Envio simulado",
-   descricao:"Chave: "+chave,
-   valor:v,
-   data:new Date().toISOString()
-  });
-  salvar();
-  responder("Simulação concluída. Nenhum dinheiro foi transferido.");
-  abrir("pay");
- }));
-
- adicionarTexto("⚠️ Esta carteira não movimenta dinheiro real. O Pix é apenas simulado.");
-
- titulo("Extrato");
- dados.pay.historico.slice().reverse().forEach(x=>{
-  adicionarTexto(x.tipo+" — "+x.descricao+" — "+dinheiro(x.valor));
- });
-}
-
-/* VEÍCULOS */
-
-function pVeiculo(){
- titulo("Modalidade de entrega");
-
- const s=document.createElement("select");
- s.id="novoVeiculo";
- [
- "Moto elétrica","Bicicleta elétrica",
- "Bicicleta comum","Moto","Carro","Van","SUV","Frete / Outros"
- ].forEach(x=>{
-  const o=document.createElement("option");
-  o.textContent=x;
-  s.appendChild(o);
- });
- s.value=dados.veiculo;
- adicionar(s);
-
- adicionar(botao("SALVAR VEÍCULO",()=>{
-  dados.veiculo=s.value;
-  salvar();
-  responder("Veículo atualizado para "+dados.veiculo);
-  fechar();
- }));
- adicionarTexto("Atual: "+dados.veiculo);
-}
-
-/* ROTAS */
-
-function pRota(){
- titulo("Para onde vamos?");
- adicionar(campo("destino","Digite endereço ou destino"));
-
- adicionar(botao("ABRIR GOOGLE MAPS",()=>{
-  const d=$("destino").value.trim();
-  if(!d)return responder("Informe o destino.");
-
-  window.open(
-   "https://www.google.com/maps/dir/?api=1&destination="+
-   encodeURIComponent(d),
-   "_blank"
-  );
-  responder("Abrindo sua rota.");
- }));
-}
-
-/* MANUTENÇÃO */
-
-function pManutencao(){
- titulo("Registrar manutenção");
- adicionar(campo("mTexto","Ex.: trocar pneu"));
- adicionar(campo("mKm","Quilometragem","number"));
-
- adicionar(botao("SALVAR MANUTENÇÃO",()=>{
-  const texto=$("mTexto").value.trim();
-  if(!texto)return responder("Informe o serviço.");
-
-  dados.manutencoes.push({
-   texto,
-   km:$("mKm").value,
-   data:new Date().toISOString()
-  });
-  salvar();
-  responder("Manutenção registrada!");
-  abrir("manutencao");
- }));
-
- titulo("Histórico");
-
- dados.manutencoes.slice().reverse().forEach(x=>{
-  adicionarTexto(x.texto+(x.km?" — "+x.km+" km":""));
- });
-}
-
-/* LEMBRETES */
-
-function pLembretes(){
- titulo("Novo lembrete");
- adicionar(campo("lTexto","O que devo lembrar?"));
- adicionar(campo("lData","Data e horário","datetime-local"));
-
- adicionar(botao("CRIAR LEMBRETE",()=>{
-  const texto=$("lTexto").value.trim();
-  const horario=$("lData").value;
-
-  if(!texto||!horario||new Date(horario)<=new Date()){
-   responder("Informe um lembrete e um horário futuro.");
-   return;
-  }
-
-  dados.lembretes.push({
-   texto,horario,avisado:false
-  });
-  salvar();
-  responder("Lembrete criado!");
-  abrir("lembretes");
- }));
-
- titulo("Seus lembretes");
-
- dados.lembretes.forEach((x,i)=>{
-  const div=document.createElement("div");
-  div.className="item";
-  const txt=document.createElement("span");
-  txt.textContent=x.texto+" — "+x.horario;
-
-  const btn=document.createElement("button");
-  btn.className="danger";
-  btn.textContent="Excluir";
-  btn.onclick=()=>{
-   if(!confirm("Excluir lembrete?"))return;
-   dados.lembretes.splice(i,1);
-   salvar();
-   abrir("lembretes");
-  };
-  div.append(txt,btn);
-  adicionar(div);
- });
-}
-
-/* METAS */
-
-function pMeta(){
- titulo("Minha meta diária");
- adicionar(campo("novaMeta","Valor da meta","number"));
- $("novaMeta").value=dados.meta;
-
- adicionar(botao("SALVAR META",()=>{
-  const v=Number($("novaMeta").value);
-  if(!Number.isFinite(v)||v<=0)return responder("Meta inválida.");
-  dados.meta=v;
-  salvar();
-  responder("Meta atualizada!");
-  fechar();
- }));
-}
-
-/* CONFIGURAÇÕES */
-
-function pConfig(){
- titulo("Personalizar SALVE");
-
- adicionar(campo("novoNome","Nome da assistente"));
- $("novoNome").value=dados.nome;
-
- adicionar(campo("novaAtivacao","Ativação principal"));
- $("novaAtivacao").value=dados.ativacao;
-
- adicionar(campo("novaAtivacao2","Ativação alternativa"));
- $("novaAtivacao2").value=dados.ativacao2;
-
- adicionar(botao("SALVAR CONFIGURAÇÕES",()=>{
-  dados.nome=$("novoNome").value.trim()||"SALVE";
-  dados.ativacao=$("novaAtivacao").value.trim()||"SALVE";
-  dados.ativacao2=$("novaAtivacao2").value.trim()||"Gaaiz";
-  salvar();
-  responder("Configurações salvas.");
-  fechar();
- }));
-
- titulo("Privacidade e dados");
- adicionar(botao("EXPORTAR BACKUP",exportarDados,"secondary"));
- adicionar(botao("RESTAURAR BACKUP",()=>{
-  $("arquivoImport").click();
- },"secondary"));
-
- const file=document.createElement("input");
- file.type="file";
- file.accept=".json,application/json";
- file.id="arquivoImport";
- file.hidden=true;
- file.onchange=importarDados;
- adicionar(file);
-}
-
-/* BACKUP */
-
-function pBackup(){
- titulo("Meus dados");
- adicionar(botao("EXPORTAR BACKUP",exportarDados));
-}
-
-function exportarDados(){
- const blob=new Blob(
-  [JSON.stringify(dados,null,2)],
-  {type:"application/json"}
- );
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download="meu-corre-backup.json";
- a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
- responder("Backup preparado.");
-}
-
-function importarDados(e){
- const file=e.target.files[0];
- if(!file)return;
-
- const r=new FileReader();
- r.onload=()=>{
-  try{
-   const novo=JSON.parse(r.result);
-   if(!novo||!Array.isArray(novo.lancamentos))throw Error();
-
-   if(!confirm("Substituir os dados atuais pelo backup?"))return;
-
-   dados={
-    ...PADRAO,...novo,
-    pay:{...PADRAO.pay,...(novo.pay||{})}
-   };
-   salvar();
-   responder("Backup restaurado.");
-   fechar();
-  }catch(err){
-   responder("Arquivo de backup inválido.");
-  }
- };
- r.readAsText(file);
-}
-
-/* TEXTO */
-
-function adicionarTexto(texto){
- const p=document.createElement("p");
- p.className="small";
- p.textContent=texto;
- adicionar(p);
-}
-
-/* COMANDOS */
-
-function normalizar(s){
- return s.toLowerCase()
- .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
- .trim();
-}
-
-function processar(texto){
- let c=normalizar(texto);
- if(!c)return;
-
- const principal=normalizar(dados.ativacao);
- const alternativa=normalizar(dados.ativacao2);
-
- if(c.includes(principal))c=c.replace(principal,"").trim();
- if(alternativa&&c.includes(alternativa))c=c.replace(alternativa,"").trim();
-
- if(!c){
-  responder("Oi! Estou aqui. O que vamos fazer?");
-  return;
- }
-
- if(c.includes("fique em silencio")||c.includes("fique quieta")){
-  if(!silencioso)alternarSilencio();
-  return;
- }
-
- if(c.includes("quanto ganhei")||c==="ganhos"){
-  return responder("Seus ganhos de hoje são "+dinheiro(totais().g));
- }
-
- if(c.includes("quanto gastei")||c==="despesas"){
-  return responder("Suas despesas de hoje são "+dinheiro(totais().d));
- }
-
- if(c.includes("saldo")&&c.includes("pay")){
-  return responder("Seu saldo demonstrativo no Pay é "+dinheiro(dados.pay.saldo));
- }
-
- if(c.includes("saldo")){
-  return responder("Seu saldo líquido de hoje é "+dinheiro(totais().s));
- }
-
- if(c.includes("registra")||c.includes("anota")||
- c.includes("ganhei")||c.includes("gastei")||
- c.includes("recebi")){
-  const n=c.match(/\d+(?:[,.]\d{1,2})?/);
-  if(!n){
-   aguardando="valor";
-   return responder("Qual é o valor?");
-  }
-
-  const v=Number(n[0].replace(",","."));
-  const tipo=c.includes("gastei")?"despesa":"ganho";
-
-  if(c.includes("despesa"))return abrir("financeiro");
-
-  registrarFinanceiro(
-   tipo,String(v),
-   tipo==="ganho"?"Ganho por voz":"Despesa por voz"
-  );
-  return;
- }
-
- if(c.includes("meu corre pay")||c==="pay"||
- c.includes("carteira")||c.includes("pix")){
-  abrir("pay");
-  return responder("Abri seu Meu Corre Pay demonstrativo.");
- }
-
- if(c.includes("financa")||c.includes("financeiro")){
-  abrir("financeiro");
-  return responder("Abri seu controle financeiro.");
- }
-
- if(c.includes("historico")){
-  abrir("historico");
-  return responder("Seu histórico está aberto.");
- }
-
- if(c.includes("veiculo")||c.includes("minha moto")){
-  abrir("veiculo");
-  return responder("Abri as configurações do veículo.");
- }
-
- if(c.includes("rota")||c.includes("navegar")||
- c.includes("destino")||c.includes("maps")){
-  abrir("rota");
-  return responder("Vamos escolher seu destino.");
- }
-
- if(c.includes("manutencao")||c.includes("troquei o pneu")){
-  abrir("manutencao");
-  return responder("Abri a manutenção do veículo.");
- }
-
- if(c.includes("lembrete")||c.includes("me lembra")){
-  abrir("lembretes");
-  return responder("Abri seus lembretes.");
- }
-
- if(c.includes("meta")){
-  abrir("meta");
-  return responder("Sua meta diária é "+dinheiro(dados.meta));
- }
-
- if(c.includes("configuracao")||c.includes("personalizar")){
-  abrir("config");
-  return responder("Abri suas configurações.");
- }
-
- if(c.includes("backup")){
-  abrir("backup");
-  return responder("Abri seus dados e backup.");
- }
-
- if(c.includes("inicio")||c.includes("painel")){
-  fechar();
-  return responder("Estamos na tela principal.");
- }
-
- responder("Ainda não conheço esse comando. Pode me explicar o que deseja?");
-}
-
-function enviarComando(){
- const texto=$("comando").value;
- $("comando").value="";
-
- if(aguardando==="valor"){
-  aguardando=null;
-  const n=texto.match(/\d+(?:[,.]\d{1,2})?/);
-  if(!n)return responder("Não consegui identificar o valor.");
-
-  registrarFinanceiro(
-   "ganho",
-   n[0].replace(",","."),
-   "Ganho por voz"
-  );
-  return;
- }
-
- processar(texto);
-}
-
-$("comando").addEventListener("keydown",e=>{
- if(e.key==="Enter")enviarComando();
 });
-
-/* ALERTAS */
-
-function verificarLembretes(){
- const agora=Date.now();
- let mudou=false;
-
- dados.lembretes.forEach(x=>{
-  if(!x.avisado&&new Date(x.horario).getTime()<=agora){
-   x.avisado=true;
-   mudou=true;
-   responder("Atenção! Lembrete: "+x.texto);
-
-   if("Notification" in window&&Notification.permission==="granted"){
-    new Notification("Meu Corre - SALVE",{body:x.texto});
-   }
-  }
- });
- if(mudou)salvar();
-}
-
-/* INÍCIO */
-
-atualizar();
-cumprimentar();
-setInterval(verificarLembretes,15000);
-
-document.addEventListener("visibilitychange",()=>{
- if(!document.hidden)reiniciar();
-});
-
 </script>
 </body>
 </html>
