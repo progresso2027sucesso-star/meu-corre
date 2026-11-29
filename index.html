@@ -128,6 +128,12 @@ footer{
  font-size:10px;
  padding:8px 0;
 }
+
+@media(max-width:360px){
+ .app{padding:15px 12px}
+ button{padding:12px 13px;font-size:11px}
+ .identity h1{font-size:26px}
+}
 </style>
 </head>
 
@@ -169,18 +175,15 @@ footer{
 import * as THREE from
 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-/* =================================
+/* =====================================
    CENA 3D DA SALVE!
-================================= */
+===================================== */
 
 const container=document.getElementById('avatar');
 
 const scene=new THREE.Scene();
 
-const camera=new THREE.PerspectiveCamera(
- 35,1,0.1,100
-);
-
+const camera=new THREE.PerspectiveCamera(35,1,0.1,100);
 camera.position.set(0,1.35,6.8);
 camera.lookAt(0,1.15,0);
 
@@ -189,83 +192,45 @@ const renderer=new THREE.WebGLRenderer({
  alpha:true
 });
 
-renderer.setPixelRatio(
- Math.min(window.devicePixelRatio,2)
-);
-
-renderer.setSize(
- container.clientWidth,
- container.clientHeight
-);
-
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.25;
-
 container.appendChild(renderer.domElement);
 
-/* Iluminação */
+scene.add(new THREE.HemisphereLight(0xffe7b5,0x17101c,2));
 
-scene.add(new THREE.HemisphereLight(
- 0xffe7b5,0x17101c,2
-));
-
-const keyLight=new THREE.DirectionalLight(
- 0xffe3a0,3
-);
+const keyLight=new THREE.DirectionalLight(0xffe3a0,3);
 keyLight.position.set(3,5,5);
 scene.add(keyLight);
 
-const fillLight=new THREE.PointLight(
- 0xc18b35,35,10
-);
+const fillLight=new THREE.PointLight(0xc18b35,35,10);
 fillLight.position.set(-3,2,3);
 scene.add(fillLight);
 
-const rimLight=new THREE.PointLight(
- 0xffc64c,45,8
-);
+const rimLight=new THREE.PointLight(0xffc64c,45,8);
 rimLight.position.set(0,3,-2);
 scene.add(rimLight);
 
-/* Materiais */
-
 const gold=new THREE.MeshStandardMaterial({
- color:0xd6a638,
- metalness:0.8,
- roughness:0.25
+ color:0xd6a638,metalness:0.8,roughness:0.25
 });
 
 const black=new THREE.MeshStandardMaterial({
- color:0x151515,
- metalness:0.45,
- roughness:0.38
+ color:0x151515,metalness:0.45,roughness:0.38
 });
 
 const skin=new THREE.MeshStandardMaterial({
- color:0xdcae91,
- roughness:0.65
+ color:0xdcae91,roughness:0.65
 });
 
 const hair=new THREE.MeshStandardMaterial({
- color:0x21150f,
- roughness:0.42
+ color:0x21150f,roughness:0.42
 });
 
-const white=new THREE.MeshStandardMaterial({
- color:0xf5eee4
-});
-
-const iris=new THREE.MeshStandardMaterial({
- color:0x805126,
- metalness:0.25
-});
-
-const dark=new THREE.MeshStandardMaterial({
- color:0x170d0b
-});
-
-/* Utilitários */
+const white=new THREE.MeshStandardMaterial({color:0xf5eee4});
+const iris=new THREE.MeshStandardMaterial({color:0x805126,metalness:0.25});
+const dark=new THREE.MeshStandardMaterial({color:0x170d0b});
 
 function sphere(parent,material,x,y,z,sx,sy,sz){
  const mesh=new THREE.Mesh(
@@ -292,20 +257,18 @@ function capsule(parent,material,x,y,z,r,length){
 
 const character=new THREE.Group();
 scene.add(character);
-
 character.position.y=-1.45;
 
-/* Halo dourado */
+/* Halo */
 
 const halo=new THREE.Mesh(
  new THREE.TorusGeometry(1.45,.012,8,100),
  new THREE.MeshBasicMaterial({
-  color:0xb98b36,
-  transparent:true,
-  opacity:.5
+  color:0xb98b36,transparent:true,opacity:.5
  })
 );
-halo.position.set(0,2.0,-.8);
+
+halo.position.set(0,2,-.8);
 character.add(halo);
 
 /* Pernas */
@@ -336,18 +299,17 @@ character.add(torso);
 capsule(torso,black,0,0,0,.34,.65);
 sphere(torso,black,0,-.38,0,.34,.22,.23);
 
-/* Detalhes do uniforme */
-
 const chestLine=new THREE.Mesh(
  new THREE.TorusGeometry(.25,.018,8,60),
  gold
 );
+
 chestLine.position.set(0,.12,.27);
 torso.add(chestLine);
 
 sphere(torso,gold,0,.18,.34,.055,.055,.025);
 
-/* Braços articulados */
+/* Braços */
 
 const arms=[];
 
@@ -358,47 +320,32 @@ function createArm(side){
  torso.add(pivot);
 
  capsule(pivot,black,side*.04,-.29,0,.105,.43);
-
  sphere(pivot,gold,side*.04,-.58,0,.11,.11,.11);
-
  capsule(pivot,black,side*.04,-.83,.01,.09,.38);
 
- const hand=sphere(
-  pivot,skin,side*.04,-1.09,.04,.105,.14,.09
- );
-
+ sphere(pivot,skin,side*.04,-1.09,.04,.105,.14,.09);
  sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);
 
- arms.push({pivot,side,hand});
- return pivot;
+ arms.push({pivot,side});
 }
 
 createArm(-1);
 createArm(1);
 
-/* Pescoço */
+/* Cabeça */
 
 capsule(character,skin,0,2.03,0,.105,.22);
-
-/* Cabeça */
 
 const head=new THREE.Group();
 head.position.set(0,2.47,0);
 character.add(head);
 
 sphere(head,skin,0,0,0,.39,.49,.34);
-
-/* Cabelos */
-
 sphere(head,hair,0,.18,-.13,.41,.43,.34);
 sphere(head,hair,0,.43,-.02,.40,.22,.35);
 
-/* Franja */
-
 sphere(head,hair,-.17,.30,.22,.22,.19,.13);
 sphere(head,hair,.12,.34,.22,.25,.15,.13);
-
-/* Laterais do cabelo */
 
 sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
 sphere(head,hair,.36,-.12,-.02,.11,.42,.19);
@@ -415,48 +362,34 @@ const eyes=[];
   head,iris,side*.145,.06,.335,.047,.052,.02
  );
 
- sphere(
-  head,dark,side*.145,.06,.352,.023,.03,.012
- );
-
- sphere(
-  head,white,side*.13,.08,.365,.012,.012,.008
- );
+ sphere(head,dark,side*.145,.06,.352,.023,.03,.012);
+ sphere(head,white,side*.13,.08,.365,.012,.012,.008);
 
  eyes.push(eye);
 
- sphere(
-  head,hair,side*.145,.17,.30,.10,.025,.025
- );
+ sphere(head,hair,side*.145,.17,.30,.10,.025,.025);
 });
 
-/* Nariz */
-
 sphere(head,skin,0,-.02,.35,.055,.10,.065);
-
-/* Boca animada */
 
 const mouth=sphere(
  head,dark,0,-.20,.315,.105,.018,.025
 );
 
-/* Orelhas */
-
 sphere(head,skin,-.39,-.02,0,.075,.12,.07);
 sphere(head,skin,.39,-.02,0,.075,.12,.07);
-
-/* Brincos */
 
 sphere(head,gold,-.41,-.13,.04,.035,.045,.035);
 sphere(head,gold,.41,-.13,.04,.035,.045,.035);
 
-/* =================================
+/* =====================================
    ANIMAÇÕES
-================================= */
+===================================== */
 
 let estado='idle';
 const clock=new THREE.Clock();
 let blink=0;
+let mouthLevel=0;
 
 function mudarEstado(novo){
  estado=novo;
@@ -468,29 +401,18 @@ function animar(){
 
  const t=clock.getElapsedTime();
 
- /* Respiração */
-
  torso.position.y=1.35+Math.sin(t*2)*.018;
  torso.scale.y=1+Math.sin(t*2)*.012;
 
- /* Cabeça */
-
  head.rotation.y=Math.sin(t*.6)*.045;
  head.rotation.z=Math.sin(t*.8)*.018;
-
- /* Braços */
 
  arms.forEach(({pivot,side},i)=>{
 
   let target=0;
 
-  if(estado==='ouvindo'){
-   target=side*.08;
-  }
-
-  if(estado==='pensando'){
-   target=side*.18;
-  }
+  if(estado==='ouvindo') target=side*.08;
+  if(estado==='pensando') target=side*.18;
 
   if(estado==='falando'){
    target=side*.15+Math.sin(t*3+i)*.08;
@@ -500,23 +422,16 @@ function animar(){
    target=side===1?-.85:.08;
   }
 
-  pivot.rotation.z+=
-   (target-pivot.rotation.z)*.06;
+  pivot.rotation.z+=(target-pivot.rotation.z)*.06;
  });
 
- /* Boca */
-
- const abertura=estado==='falando'
-  ? .02+Math.abs(Math.sin(t*11))*.075
+ const targetMouth=estado==='falando'
+  ? .02+mouthLevel*.075
   : .018;
 
- mouth.scale.y=abertura;
+ mouth.scale.y+=(targetMouth-mouth.scale.y)*.25;
 
- /* Piscar */
-
- if(Math.sin(t*1.3)>0.997){
-  blink=.15;
- }
+ if(Math.sin(t*1.3)>0.997) blink=.15;
 
  blink=Math.max(0,blink-.025);
 
@@ -528,10 +443,6 @@ function animar(){
 
  renderer.render(scene,camera);
 }
-
-animar();
-
-/* Ajuste de tela */
 
 function resize(){
 
@@ -545,11 +456,20 @@ function resize(){
  renderer.setSize(w,h);
 }
 
-window.addEventListener('resize',resize);
+const resizeObserver=new ResizeObserver(resize);
+resizeObserver.observe(container);
+resize();
 
-/* =================================
-   VOZ DA SALVE!
-================================= */
+/* Evita falha de animação quando a página volta */
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden) resize();
+});
+
+animar();
+
+/* =====================================
+   SISTEMA DE VOZ NEURAL
+===================================== */
 
 const statusEl=document.getElementById('status');
 const messageEl=document.getElementById('message');
@@ -560,272 +480,226 @@ const SpeechRecognition=
  window.SpeechRecognition ||
  window.webkitSpeechRecognition;
 
-/* Verificação segura do mecanismo de voz */
-
-const synth=
- typeof window.speechSynthesis!=='undefined'
- ? window.speechSynthesis
- : null;
-
 let recognition=null;
 let listening=false;
 let speaking=false;
+let processing=false;
 let restartTimer=null;
-let vozSalve=null;
+let currentAudio=null;
+let audioURL=null;
 
-/* Selecionar voz brasileira */
-
-function selecionarVozSalve(){
-
- if(!synth) return null;
-
- const vozes=synth.getVoices();
-
- if(!vozes || !vozes.length) return null;
-
- const brasileiras=vozes.filter(v=>
-  v.lang && v.lang.toLowerCase()==='pt-br'
- );
-
- const portuguesas=vozes.filter(v=>
-  v.lang && v.lang.toLowerCase().startsWith('pt')
- );
-
- const candidatas=brasileiras.length
-  ? brasileiras
-  : portuguesas;
-
- if(!candidatas.length) return null;
-
- const preferidas=[
-  /female/i,
-  /feminina/i,
-  /luciana/i,
-  /camila/i,
-  /francisca/i
- ];
-
- for(const padrao of preferidas){
-
-  const encontrada=candidatas.find(v=>
-   padrao.test(v.name)
-  );
-
-  if(encontrada) return encontrada;
- }
-
- return candidatas[0];
-}
-
-/* Carregar vozes com segurança */
-
-function carregarVozSalve(){
-
- if(!synth) return;
-
- vozSalve=selecionarVozSalve();
-}
-
-if(synth){
-
- if(typeof synth.addEventListener==='function'){
-  synth.addEventListener(
-   'voiceschanged',
-   carregarVozSalve
-  );
- }else{
-  synth.onvoiceschanged=carregarVozSalve;
- }
-
- carregarVozSalve();
-}
-
-/* Estado visual */
+let conversation=[];
 
 function status(text,state='idle'){
  statusEl.textContent=text;
  mudarEstado(state);
 }
 
-/* Fala da SALVE! */
+/* =====================================
+   REPRODUÇÃO DE ÁUDIO NEURAL
+===================================== */
 
-function speak(text){
+async function speak(text){
 
- if(!text) return;
-
- if(!synth){
-
-  speaking=false;
-  status('Voz não disponível neste navegador.');
-  messageEl.textContent=
-   'A síntese de voz não está disponível neste aparelho.';
-  return;
- }
+ if(!text || !text.trim()) return;
 
  speaking=true;
+ processing=true;
+
+ clearTimeout(restartTimer);
 
  if(recognition){
-  try{
-   recognition.abort();
-  }catch(e){}
+  try{recognition.abort();}catch(e){}
  }
 
- synth.cancel();
+ if(currentAudio){
+  currentAudio.pause();
+  currentAudio=null;
+ }
+
+ if(audioURL){
+  URL.revokeObjectURL(audioURL);
+  audioURL=null;
+ }
 
  status('SALVE! está falando...','falando');
  messageEl.textContent='SALVE!: '+text;
 
- const utterance=new SpeechSynthesisUtterance(text);
-
- vozSalve=selecionarVozSalve();
-
- utterance.lang=vozSalve
-  ? vozSalve.lang
-  : 'pt-BR';
-
- if(vozSalve){
-  utterance.voice=vozSalve;
- }
-
- /* Ritmo conversacional */
-
- utterance.rate=0.91;
- utterance.pitch=1.04;
- utterance.volume=1;
-
- utterance.onstart=()=>{
-  speaking=true;
-  status('Estou falando com você...','falando');
- };
-
- utterance.onend=()=>{
-  speaking=false;
-
-  if(listening){
-   startListening();
-  }else{
-   status('Estou aqui com você.');
-  }
- };
-
- utterance.onerror=()=>{
-  speaking=false;
-
-  if(listening){
-   startListening();
-  }else{
-   status('Estou aqui com você.');
-  }
- };
+ mouthLevel=.6;
 
  try{
-  synth.speak(utterance);
+
+  const response=await fetch('/api/voz',{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json'
+   },
+   body:JSON.stringify({text})
+  });
+
+  if(!response.ok){
+
+   let errorMessage='Não consegui gerar minha voz.';
+
+   try{
+    const data=await response.json();
+    errorMessage=data.error || errorMessage;
+   }catch(e){}
+
+   throw new Error(errorMessage);
+  }
+
+  const blob=await response.blob();
+
+  if(!blob.type.includes('audio')){
+   throw new Error('O servidor não retornou um áudio válido.');
+  }
+
+  audioURL=URL.createObjectURL(blob);
+
+  currentAudio=new Audio(audioURL);
+  currentAudio.volume=1;
+  currentAudio.preload='auto';
+
+  currentAudio.onplay=()=>{
+   status('Estou falando com você...','falando');
+  };
+
+  currentAudio.ontimeupdate=()=>{
+   if(currentAudio && currentAudio.duration){
+    const progress=
+     currentAudio.currentTime/currentAudio.duration;
+
+    mouthLevel=.15+Math.abs(Math.sin(progress*35))*.65;
+   }
+  };
+
+  currentAudio.onended=()=>{
+   finalizarFala();
+  };
+
+  currentAudio.onerror=()=>{
+   finalizarFala();
+   status('Não consegui reproduzir o áudio.');
+  };
+
+  await currentAudio.play();
+
  }catch(error){
 
-  speaking=false;
-  status('Não consegui iniciar minha voz.');
-  console.error('Erro de voz:',error);
+  console.error('Erro na voz neural:',error);
+
+  finalizarFala();
+
+  messageEl.textContent=
+   'SALVE!: '+error.message;
+
+  status('Não consegui gerar minha voz.');
+
  }
 }
 
-/* =================================
-   COMANDOS
-================================= */
+function finalizarFala(){
 
-function command(text){
+ speaking=false;
+ processing=false;
+ mouthLevel=0;
 
- messageEl.textContent='Você: '+text;
+ if(audioURL){
+  URL.revokeObjectURL(audioURL);
+  audioURL=null;
+ }
+
+ currentAudio=null;
+
+ if(listening){
+  status('Estou ouvindo você...','ouvindo');
+  iniciarEscuta();
+ }else{
+  status('Estou aqui com você.');
+ }
+}
+
+/* =====================================
+   INTELIGÊNCIA ARTIFICIAL
+===================================== */
+
+async function conversar(text){
+
+ if(!text || processing) return;
+
+ processing=true;
+
  status('Estou pensando...','pensando');
+ messageEl.textContent='Você: '+text;
 
- if(text.includes('que horas')){
+ conversation.push({
+  role:'user',
+  content:text
+ });
 
-  const h=new Date().toLocaleTimeString(
-   'pt-BR',
-   {hour:'2-digit',minute:'2-digit'}
-  );
+ conversation=conversation.slice(-20);
 
-  speak('Agora são '+h);
-  return;
+ try{
+
+  const response=await fetch('/api/chat',{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json'
+   },
+   body:JSON.stringify({
+    messages:conversation
+   })
+  });
+
+  const data=await response.json();
+
+  if(!response.ok || !data.success){
+   throw new Error(
+    data.error || 'Não consegui conversar agora.'
+   );
+  }
+
+  const reply=data.reply;
+
+  conversation.push({
+   role:'assistant',
+   content:reply
+  });
+
+  conversation=conversation.slice(-20);
+
+  processing=false;
+
+  await speak(reply);
+
+ }catch(error){
+
+  console.error('Erro na conversa:',error);
+
+  processing=false;
+
+  const resposta=
+   'Desculpe, tive um problema para me conectar. Tente novamente em alguns instantes.';
+
+  messageEl.textContent=resposta;
+  status('Problema na conexão.');
+
+  if(listening){
+   iniciarEscuta();
+  }
  }
-
- if(text.includes('que dia') || text.includes('data')){
-
-  const d=new Date().toLocaleDateString('pt-BR');
-
-  speak('Hoje é '+d);
-  return;
- }
-
- if(text.includes('seu nome')){
-
-  speak('Eu sou a SALVE, sua assistente do Meu Corre!');
-  return;
- }
-
- if(text.includes('quem é você')){
-
-  speak('Sou a SALVE! Estou aqui para ajudar você no Meu Corre.');
-  return;
- }
-
- if(text.includes('como você está')){
-
-  speak('Estou muito bem! E pronta para ajudar você.');
-  return;
- }
-
- speak(
-  'Entendi. Ainda preciso conectar minha inteligência artificial ao servidor para conversar sobre qualquer assunto. Mas estou aqui!'
- );
 }
 
-/* =================================
+/* =====================================
    RECONHECIMENTO DE VOZ
-================================= */
+===================================== */
 
-function onResult(event){
+function iniciarEscuta(){
 
- const result=event.results[event.results.length-1];
-
- if(!result || !result[0]) return;
-
- const text=result[0].transcript.toLowerCase().trim();
-
- const wakeWords=['salve','gaaiz','gaiz'];
-
- const wake=wakeWords.some(word=>
-  text.includes(word)
- );
-
- if(!wake) return;
-
- const commandText=text
-  .replace(/salve/gi,'')
-  .replace(/gaaiz/gi,'')
-  .replace(/gaiz/gi,'')
-  .replace(/[,.!?]/g,'')
-  .trim();
-
- if(!commandText){
-
-  speak('Opa! Estou aqui. Pode falar!');
+ if(!SpeechRecognition || !listening || speaking || processing){
   return;
  }
-
- command(commandText);
-}
-
-/* Iniciar escuta */
-
-function startListening(){
-
- if(!SpeechRecognition){
-
-  status('Reconhecimento de voz indisponível.');
-  return;
- }
-
- if(!listening || speaking) return;
 
  clearTimeout(restartTimer);
 
@@ -834,105 +708,169 @@ function startListening(){
  recognition.lang='pt-BR';
  recognition.continuous=true;
  recognition.interimResults=false;
+ recognition.maxAlternatives=1;
 
  recognition.onstart=()=>{
-  status('Estou ouvindo você...','ouvindo');
-  micButton.textContent='DESLIGAR MICROFONE';
+  if(listening && !speaking){
+   status('Estou ouvindo você...','ouvindo');
+   micButton.textContent='DESLIGAR MICROFONE';
+  }
  };
 
- recognition.onresult=onResult;
+ recognition.onresult=async(event)=>{
+
+  if(processing || speaking) return;
+
+  const result=event.results[event.results.length-1];
+
+  if(!result || !result[0]) return;
+
+  const original=result[0].transcript.trim();
+
+  const wakeWords=[
+   'salve',
+   'gaaiz',
+   'gaiz'
+  ];
+
+  const lower=original.toLowerCase();
+
+  const wake=wakeWords.some(word=>
+   lower.includes(word)
+  );
+
+  if(!wake) return;
+
+  const commandText=original
+   .replace(/salve/gi,'')
+   .replace(/gaaiz/gi,'')
+   .replace(/gaiz/gi,'')
+   .replace(/[,.!?]/g,'')
+   .trim();
+
+  if(!commandText){
+
+   await speak('Opa! Estou aqui. Pode falar!');
+   return;
+  }
+
+  try{recognition.stop();}catch(e){}
+
+  await conversar(commandText);
+ };
 
  recognition.onerror=(event)=>{
 
-  if(event.error==='not-allowed'){
+  console.warn('Reconhecimento:',event.error);
+
+  if(event.error==='not-allowed' ||
+     event.error==='service-not-allowed'){
 
    listening=false;
+   processing=false;
 
-   status('Permita o acesso ao microfone.');
    micButton.textContent='ATIVAR MICROFONE';
+   status('Permita o acesso ao microfone.');
   }
  };
 
  recognition.onend=()=>{
 
-  if(listening && !speaking){
-   restartTimer=setTimeout(startListening,800);
+  if(listening && !speaking && !processing){
+   restartTimer=setTimeout(iniciarEscuta,900);
   }
  };
 
  try{
   recognition.start();
  }catch(error){
-  console.warn('Não foi possível iniciar a escuta:',error);
+  console.warn('Falha ao iniciar microfone:',error);
  }
 }
 
-/* Botão do microfone */
+/* =====================================
+   BOTÃO DO MICROFONE
+===================================== */
 
 micButton.onclick=()=>{
 
  if(!SpeechRecognition){
 
-  status('Este navegador não suporta reconhecimento de voz.');
+  status('Reconhecimento de voz indisponível neste navegador.');
   return;
  }
 
  if(listening){
 
   listening=false;
+  processing=false;
 
   clearTimeout(restartTimer);
 
   if(recognition){
-   try{
-    recognition.abort();
-   }catch(e){}
+   try{recognition.abort();}catch(e){}
   }
 
-  if(synth){
-   synth.cancel();
+  if(currentAudio){
+   currentAudio.pause();
+   currentAudio=null;
+  }
+
+  if(audioURL){
+   URL.revokeObjectURL(audioURL);
+   audioURL=null;
   }
 
   speaking=false;
+  mouthLevel=0;
 
   micButton.textContent='ATIVAR MICROFONE';
+
   status('Microfone desligado.');
 
  }else{
 
   listening=true;
-  startListening();
+  micButton.textContent='DESLIGAR MICROFONE';
 
+  iniciarEscuta();
  }
 };
 
-/* Testar voz */
+/* =====================================
+   TESTE DE VOZ
+===================================== */
 
-testButton.onclick=()=>{
+testButton.onclick=async()=>{
 
- speak(
-  'Olá! Eu sou a SALVE. Que bom ter você aqui. Como posso ajudar?'
+ if(processing || speaking) return;
+
+ await speak(
+  'Olá! Eu sou a SALVE, sua assistente do Meu Corre. Que bom ter você aqui! Estou pronta para conversar e ajudar no que precisar.'
  );
-
 };
 
-/* Encerramento */
+/* =====================================
+   ENCERRAMENTO
+===================================== */
 
 window.addEventListener('beforeunload',()=>{
 
  listening=false;
+
  clearTimeout(restartTimer);
 
  if(recognition){
-  try{
-   recognition.abort();
-  }catch(e){}
+  try{recognition.abort();}catch(e){}
  }
 
- if(synth){
-  synth.cancel();
+ if(currentAudio){
+  currentAudio.pause();
  }
 
+ if(audioURL){
+  URL.revokeObjectURL(audioURL);
+ }
 });
 
 </script>
