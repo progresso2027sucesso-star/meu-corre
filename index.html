@@ -1,167 +1,90 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080808">
+<meta name="description" content="Meu Corre — sua assistente inteligente SALVE!">
 <title>Meu Corre | SALVE!</title>
-
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{
- background:#080808;color:#fff;font-family:Arial,sans-serif;
- min-height:100vh;overflow:hidden
-}
-.app{
- max-width:500px;height:100dvh;margin:auto;padding:20px;
- display:flex;flex-direction:column
-}
-header{display:flex;justify-content:space-between;align-items:center}
+body{background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh;overflow:hidden}
+.app{max-width:500px;height:100dvh;margin:auto;padding:20px;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .logo{color:#e9bd59;font-size:19px;font-weight:bold;letter-spacing:3px}
-.online{color:#a9c68c;font-size:11px}
-.stage{
- flex:1;min-height:0;position:relative;display:flex;
- flex-direction:column;align-items:center;justify-content:center
-}
+#account{display:flex;align-items:center;gap:8px;font-size:11px;color:#d8bc79}
+.stage{flex:1;min-height:180px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #avatar{position:absolute;inset:0;width:100%;height:100%}
-.identity{
- position:absolute;bottom:12%;z-index:2;text-align:center;
- pointer-events:none
-}
-.identity h1{
- color:#edc76c;font-size:30px;letter-spacing:7px;
- text-shadow:0 0 20px #d9a83d66
-}
+.identity{position:absolute;bottom:9%;z-index:2;text-align:center;pointer-events:none}
+.identity h1{color:#edc76c;font-size:30px;letter-spacing:7px;text-shadow:0 0 20px #d9a83d66}
 .status{margin-top:10px;color:#b6a47d;font-size:13px}
-.message{
- min-height:55px;max-height:90px;overflow:auto;text-align:center;
- color:#ddd;line-height:1.5;font-size:14px;padding:8px
-}
-.controls{display:flex;gap:10px;justify-content:center;padding:12px 0 5px}
-button{
- border:1px solid #d5aa4c;border-radius:28px;padding:13px 17px;
- background:linear-gradient(135deg,#f1d17c,#b78327);
- color:#151008;font-weight:bold;cursor:pointer
-}
+.message{min-height:48px;max-height:105px;overflow:auto;text-align:center;color:#ddd;line-height:1.5;font-size:14px;padding:8px;white-space:pre-wrap}
+.chat-form{display:flex;gap:8px;width:100%;padding:7px 0}
+.chat-form input{min-width:0;flex:1;padding:13px 15px;border-radius:24px;border:1px solid #78602e;background:#15120c;color:#fff;font-size:14px;outline:none}
+.chat-form input:focus{border-color:#e9bd59}
+.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:8px 0 5px}
+button{border:1px solid #d5aa4c;border-radius:28px;padding:12px 16px;background:linear-gradient(135deg,#f1d17c,#b78327);color:#151008;font-weight:bold;cursor:pointer}
 button.secondary{background:#211b10;color:#e8bd58}
 button:disabled{opacity:.45;cursor:not-allowed}
 footer{text-align:center;color:#766b52;font-size:10px;padding:8px}
-#account{
- display:flex;align-items:center;gap:8px;font-size:11px;
- color:#d8bc79
-}
-#auth{
- position:fixed;inset:0;background:#080808ee;z-index:10;
- display:flex;align-items:center;justify-content:center;padding:20px
-}
-.auth-card{
- width:100%;max-width:380px;background:#17140e;
- border:1px solid #a77d32;border-radius:20px;padding:25px;
- box-shadow:0 0 35px #b7832733
-}
+#auth{position:fixed;inset:0;background:#080808ee;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:380px;background:#17140e;border:1px solid #a77d32;border-radius:20px;padding:25px;box-shadow:0 0 35px #b7832733}
 .auth-card h2{color:#edc76c;text-align:center;margin-bottom:8px}
 .auth-card p{color:#b9ad91;text-align:center;font-size:13px;margin-bottom:20px}
-.auth-card input{
- display:block;width:100%;padding:14px;margin:10px 0;
- border-radius:9px;border:1px solid #78602e;
- background:#090909;color:white;font-size:15px
-}
+.auth-card input{display:block;width:100%;padding:14px;margin:10px 0;border-radius:9px;border:1px solid #78602e;background:#090909;color:white;font-size:15px}
 .auth-card button{width:100%;margin-top:10px}
 #authError{color:#ff9b87;font-size:12px;min-height:18px;margin-top:10px}
 .hidden{display:none!important}
-@media(max-width:360px){
- .app{padding:15px 12px}
- button{padding:12px;font-size:11px}
- .identity h1{font-size:26px}
-}
+@media(max-width:360px){.app{padding:15px 12px}.controls button{padding:11px 12px;font-size:11px}.identity h1{font-size:26px}}
 </style>
 </head>
-
 <body>
-
 <div id="auth">
  <div class="auth-card">
   <h2>MEU CORRE</h2>
   <p id="authDescription">Entre na sua conta para conversar com a SALVE!</p>
-
   <form id="authForm">
-   <input id="email" type="email" placeholder="Seu e-mail" required>
-   <input id="password" type="password" placeholder="Sua senha" minlength="6" required>
+   <input id="email" type="email" placeholder="Seu e-mail" autocomplete="email" required>
+   <input id="password" type="password" placeholder="Sua senha" minlength="6" autocomplete="current-password" required>
    <button id="authSubmit" type="submit">ENTRAR</button>
   </form>
-
-  <button class="secondary" id="toggleAuth" type="button">
-   CRIAR UMA CONTA
-  </button>
-  <div id="authError"></div>
+  <button class="secondary" id="toggleAuth" type="button">CRIAR UMA CONTA</button>
+  <div id="authError" role="alert"></div>
  </div>
 </div>
 
 <div class="app">
-
 <header>
  <div class="logo">MEU CORRE</div>
- <div id="account">
-  <span id="accountName">Conectando...</span>
-  <button id="logout" class="secondary hidden">SAIR</button>
- </div>
+ <div id="account"><span id="accountName">Conectando...</span><button id="logout" class="secondary hidden" type="button">SAIR</button></div>
 </header>
-
 <main class="stage">
  <div id="avatar"></div>
- <div class="identity">
-  <h1>SALVE!</h1>
-  <div class="status" id="status">Estou aqui com você.</div>
- </div>
+ <div class="identity"><h1>SALVE!</h1><div class="status" id="status">Estou aqui com você.</div></div>
 </main>
+<div class="message" id="message" aria-live="polite">Sua assistente está pronta para conversar.</div>
 
-<div class="message" id="message">
- Sua assistente está pronta para conversar.
-</div>
-
+<form class="chat-form" id="chatForm">
+ <input id="chatInput" type="text" maxlength="4000" placeholder="Converse com a SALVE..." autocomplete="off" aria-label="Mensagem para SALVE" disabled>
+ <button id="send" type="submit" disabled>ENVIAR</button>
+</form>
 <div class="controls">
- <button id="mic" disabled>ATIVAR MICROFONE</button>
- <button class="secondary" id="test" disabled>TESTAR VOZ</button>
+ <button id="mic" type="button" disabled>ATIVAR MICROFONE</button>
+ <button class="secondary" id="test" type="button" disabled>TESTAR VOZ</button>
 </div>
-
-<footer>MEU CORRE • SUA ASSISTENTE INTELIGENTE</footer>
+<footer>MEU CORRE • SALVE! É UMA INTELIGÊNCIA ARTIFICIAL</footer>
 </div>
 
 <script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+import {getFirestore,doc,setDoc,addDoc,collection,serverTimestamp,query,orderBy,limit,getDocs} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-/* =====================================
-   FIREBASE - MEU CORRE
-===================================== */
-
-import {initializeApp} from
-'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-
-import {
- getAuth,
- createUserWithEmailAndPassword,
- signInWithEmailAndPassword,
- onAuthStateChanged,
- signOut
-} from
-'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-
-import {
- getFirestore,
- doc,
- setDoc,
- addDoc,
- collection,
- serverTimestamp,
- query,
- orderBy,
- limit,
- getDocs
-} from
-'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
-
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+/* CONFIGURE A URL DO SEU SERVIÇO RENDER AQUI.
+   Exemplo de formato: https://nome-do-servico.onrender.com
+   Não coloque barra no final. */
+const API_BASE = 'https://SEU-SERVICO.onrender.com';
 
 const firebaseConfig={
  apiKey:"AIzaSyDFjkug0b2UGy4h-YmJ6V8uwmD2x3OKF4Q",
@@ -172,58 +95,60 @@ const firebaseConfig={
  appId:"1:1005809993007:web:a8cf5b377c27b6eb7d0dda",
  measurementId:"G-PSFXP248LZ"
 };
-
 const firebaseApp=initializeApp(firebaseConfig);
 const auth=getAuth(firebaseApp);
 const db=getFirestore(firebaseApp);
 
-let usuario=null;
-let cadastro=false;
+let usuario=null,cadastro=false,conversation=[];
+let recognition=null,listening=false,speaking=false,processing=false;
+let restartTimer=null,currentAudio=null,audioURL=null;
+let speechGeneration=0;
 
-/* =====================================
-   AUTENTICAÇÃO
-===================================== */
+const $=id=>document.getElementById(id);
+const authScreen=$('auth'),authForm=$('authForm'),authError=$('authError');
+const authSubmit=$('authSubmit'),toggleAuth=$('toggleAuth');
+const micButton=$('mic'),testButton=$('test'),sendButton=$('send');
+const chatInput=$('chatInput'),messageEl=$('message'),statusEl=$('status');
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 
-const authScreen=document.getElementById('auth');
-const authForm=document.getElementById('authForm');
-const authError=document.getElementById('authError');
-const authSubmit=document.getElementById('authSubmit');
-const toggleAuth=document.getElementById('toggleAuth');
+function apiUrl(path){
+ if(!API_BASE||API_BASE.includes('SEU-SERVICO')){
+  throw new Error('Configure a URL pública do Render na variável API_BASE do index.html.');
+ }
+ return API_BASE.replace(/\/+$/,'')+path;
+}
+function setStatus(text,state='idle'){
+ statusEl.textContent=text;
+ mudarEstado(state);
+}
+function updateControls(){
+ const busy=processing||speaking;
+ sendButton.disabled=!usuario||busy||!chatInput.value.trim();
+ chatInput.disabled=!usuario;
+ micButton.disabled=!usuario||(!SpeechRecognition&&!listening);
+ testButton.disabled=!usuario||busy;
+}
+chatInput.addEventListener('input',updateControls);
 
+/* AUTENTICAÇÃO */
 toggleAuth.onclick=()=>{
  cadastro=!cadastro;
  authSubmit.textContent=cadastro?'CRIAR CONTA':'ENTRAR';
  toggleAuth.textContent=cadastro?'JÁ TENHO CONTA':'CRIAR UMA CONTA';
- document.getElementById('authDescription').textContent=
- cadastro?'Crie sua conta no Meu Corre.':'Entre na sua conta para conversar com a SALVE!';
+ $('authDescription').textContent=cadastro?'Crie sua conta no Meu Corre.':'Entre na sua conta para conversar com a SALVE!';
+ $('password').autocomplete=cadastro?'new-password':'current-password';
  authError.textContent='';
 };
-
-authForm.onsubmit=async(e)=>{
- e.preventDefault();
- authError.textContent='';
- authSubmit.disabled=true;
-
- const email=document.getElementById('email').value.trim();
- const password=document.getElementById('password').value;
-
+authForm.onsubmit=async e=>{
+ e.preventDefault();authError.textContent='';authSubmit.disabled=true;
+ const email=$('email').value.trim(),password=$('password').value;
  try{
-  let result;
-
   if(cadastro){
-   result=await createUserWithEmailAndPassword(auth,email,password);
-
-   await setDoc(doc(db,'usuarios',result.user.uid),{
-    email:result.user.email,
-    criadoEm:serverTimestamp(),
-    perfil:'entregador'
-   });
-  }else{
-   result=await signInWithEmailAndPassword(auth,email,password);
-  }
-
+   const result=await createUserWithEmailAndPassword(auth,email,password);
+   await setDoc(doc(db,'usuarios',result.user.uid),{email:result.user.email,criadoEm:serverTimestamp(),perfil:'entregador'});
+  }else await signInWithEmailAndPassword(auth,email,password);
  }catch(error){
-  console.error(error);
+  console.error('Autenticação:',error);
   const errors={
    'auth/email-already-in-use':'Este e-mail já está cadastrado.',
    'auth/invalid-email':'E-mail inválido.',
@@ -231,593 +156,253 @@ authForm.onsubmit=async(e)=>{
    'auth/invalid-credential':'E-mail ou senha incorretos.',
    'auth/network-request-failed':'Verifique sua conexão com a internet.'
   };
-  authError.textContent=errors[error.code]||'Não foi possível entrar. Verifique as configurações do Firebase.';
- }finally{
-  authSubmit.disabled=false;
- }
+  authError.textContent=errors[error.code]||'Não foi possível entrar. Verifique sua conexão e o Firebase.';
+ }finally{authSubmit.disabled=false;}
 };
 
-onAuthStateChanged(auth,async(user)=>{
+onAuthStateChanged(auth,async user=>{
  usuario=user;
- const mic=document.getElementById('mic');
- const test=document.getElementById('test');
-
  if(user){
   authScreen.classList.add('hidden');
-  document.getElementById('accountName').textContent=
-   user.email||'Entregador';
-  document.getElementById('logout').classList.remove('hidden');
-  mic.disabled=false;
-  test.disabled=false;
-
-  try{
-   await carregarHistorico();
-  }catch(error){
-   console.error('Histórico:',error);
-  }
-
+  $('accountName').textContent=user.email||'Entregador';
+  $('logout').classList.remove('hidden');
+  try{await carregarHistorico();}catch(error){console.error('Histórico:',error);setStatus('Não consegui carregar o histórico.');}
  }else{
+  pararTudo();conversation=[];
   authScreen.classList.remove('hidden');
-  document.getElementById('accountName').textContent='Desconectado';
-  document.getElementById('logout').classList.add('hidden');
-  mic.disabled=true;
-  test.disabled=true;
+  $('accountName').textContent='Desconectado';
+  $('logout').classList.add('hidden');
  }
+ updateControls();
 });
+$('logout').onclick=async()=>{pararTudo();await signOut(auth);};
 
-document.getElementById('logout').onclick=async()=>{
- pararTudo();
- await signOut(auth);
-};
-
-/* =====================================
-   FIRESTORE - HISTÓRICO
-===================================== */
-
+/* FIRESTORE: histórico individual por usuário */
 async function salvarMensagem(role,content){
  if(!usuario)return;
-
  try{
-  await addDoc(
-   collection(db,'usuarios',usuario.uid,'conversas'),
-   {
-    role,
-    content,
-    criadoEm:serverTimestamp()
-   }
-  );
- }catch(error){
-  console.error('Erro ao salvar conversa:',error);
-  messageEl.textContent+=' (Não foi possível salvar no histórico.)';
- }
+  await addDoc(collection(db,'usuarios',usuario.uid,'conversas'),{role,content,criadoEm:serverTimestamp()});
+ }catch(error){console.error('Erro ao salvar conversa:',error);}
 }
-
 async function carregarHistorico(){
  if(!usuario)return;
-
- const historico=query(
-  collection(db,'usuarios',usuario.uid,'conversas'),
-  orderBy('criadoEm','desc'),
-  limit(20)
- );
-
- const resultado=await getDocs(historico);
- const mensagens=resultado.docs.reverse();
-
- conversation=mensagens.map(item=>({
-  role:item.data().role,
-  content:item.data().content
- }));
-
- conversation=conversation.slice(-20);
+ const q=query(collection(db,'usuarios',usuario.uid,'conversas'),orderBy('criadoEm','desc'),limit(20));
+ const result=await getDocs(q);
+ conversation=result.docs.reverse().map(item=>{
+  const data=item.data();
+  return {role:data.role,content:data.content};
+ }).filter(item=>['user','assistant'].includes(item.role)&&typeof item.content==='string'&&item.content.trim()).slice(-20);
 }
 
-/* =====================================
-   CENA 3D DA SALVE
-===================================== */
-
-const container=document.getElementById('avatar');
-const scene=new THREE.Scene();
-
+/* CENA 3D — mantida a identidade original */
+const container=$('avatar'),scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(35,1,.1,100);
-camera.position.set(0,1.35,6.8);
-camera.lookAt(0,1.15,0);
-
-const renderer=new THREE.WebGLRenderer({
- antialias:true,alpha:true
-});
-
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+camera.position.set(0,1.35,6.8);camera.lookAt(0,1.15,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.25;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
 container.appendChild(renderer.domElement);
-
 scene.add(new THREE.HemisphereLight(0xffe7b5,0x17101c,2));
-
-const keyLight=new THREE.DirectionalLight(0xffe3a0,3);
-keyLight.position.set(3,5,5);
-scene.add(keyLight);
-
-const fillLight=new THREE.PointLight(0xc18b35,35,10);
-fillLight.position.set(-3,2,3);
-scene.add(fillLight);
-
-const rimLight=new THREE.PointLight(0xffc64c,45,8);
-rimLight.position.set(0,3,-2);
-scene.add(rimLight);
-
-const gold=new THREE.MeshStandardMaterial({
- color:0xd6a638,metalness:.8,roughness:.25
-});
-const black=new THREE.MeshStandardMaterial({
- color:0x151515,metalness:.45,roughness:.38
-});
-const skin=new THREE.MeshStandardMaterial({
- color:0xdcae91,roughness:.65
-});
-const hair=new THREE.MeshStandardMaterial({
- color:0x21150f,roughness:.42
-});
+const keyLight=new THREE.DirectionalLight(0xffe3a0,3);keyLight.position.set(3,5,5);scene.add(keyLight);
+const fillLight=new THREE.PointLight(0xc18b35,35,10);fillLight.position.set(-3,2,3);scene.add(fillLight);
+const rimLight=new THREE.PointLight(0xffc64c,45,8);rimLight.position.set(0,3,-2);scene.add(rimLight);
+const gold=new THREE.MeshStandardMaterial({color:0xd6a638,metalness:.8,roughness:.25});
+const black=new THREE.MeshStandardMaterial({color:0x151515,metalness:.45,roughness:.38});
+const skin=new THREE.MeshStandardMaterial({color:0xdcae91,roughness:.65});
+const hair=new THREE.MeshStandardMaterial({color:0x21150f,roughness:.42});
 const white=new THREE.MeshStandardMaterial({color:0xf5eee4});
 const iris=new THREE.MeshStandardMaterial({color:0x805126});
 const dark=new THREE.MeshStandardMaterial({color:0x170d0b});
-
 function sphere(parent,material,x,y,z,sx,sy,sz){
- const mesh=new THREE.Mesh(
-  new THREE.SphereGeometry(1,32,24),material
- );
- mesh.position.set(x,y,z);
- mesh.scale.set(sx,sy,sz);
- parent.add(mesh);
- return mesh;
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);
+ mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh;
 }
-
 function capsule(parent,material,x,y,z,r,length){
- const mesh=new THREE.Mesh(
-  new THREE.CapsuleGeometry(r,length,6,16),material
- );
- mesh.position.set(x,y,z);
- parent.add(mesh);
- return mesh;
+ const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,length,6,16),material);
+ mesh.position.set(x,y,z);parent.add(mesh);return mesh;
 }
-
-const character=new THREE.Group();
-scene.add(character);
-character.position.y=-1.45;
-
-const halo=new THREE.Mesh(
- new THREE.TorusGeometry(1.45,.012,8,100),
- new THREE.MeshBasicMaterial({
-  color:0xb98b36,transparent:true,opacity:.5
- })
-);
-halo.position.set(0,2,-.8);
-character.add(halo);
-
-const leftLeg=new THREE.Group();
-const rightLeg=new THREE.Group();
-leftLeg.position.set(-.23,.65,0);
-rightLeg.position.set(.23,.65,0);
-character.add(leftLeg,rightLeg);
-
-[leftLeg,rightLeg].forEach(leg=>{
- capsule(leg,black,0,-.42,0,.14,.65);
- sphere(leg,gold,0,-.84,.08,.16,.045,.22);
- sphere(leg,black,0,-.91,.13,.18,.10,.3);
-});
-
-const torso=new THREE.Group();
-torso.position.set(0,1.35,0);
-character.add(torso);
-
-capsule(torso,black,0,0,0,.34,.65);
-sphere(torso,black,0,-.38,0,.34,.22,.23);
-
-const chestLine=new THREE.Mesh(
- new THREE.TorusGeometry(.25,.018,8,60),gold
-);
-chestLine.position.set(0,.12,.27);
-torso.add(chestLine);
+const character=new THREE.Group();scene.add(character);character.position.y=-1.45;
+const halo=new THREE.Mesh(new THREE.TorusGeometry(1.45,.012,8,100),new THREE.MeshBasicMaterial({color:0xb98b36,transparent:true,opacity:.5}));
+halo.position.set(0,2,-.8);character.add(halo);
+const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
+leftLeg.position.set(-.23,.65,0);rightLeg.position.set(.23,.65,0);character.add(leftLeg,rightLeg);
+[leftLeg,rightLeg].forEach(leg=>{capsule(leg,black,0,-.42,0,.14,.65);sphere(leg,gold,0,-.84,.08,.16,.045,.22);sphere(leg,black,0,-.91,.13,.18,.10,.3);});
+const torso=new THREE.Group();torso.position.set(0,1.35,0);character.add(torso);
+capsule(torso,black,0,0,0,.34,.65);sphere(torso,black,0,-.38,0,.34,.22,.23);
+const chestLine=new THREE.Mesh(new THREE.TorusGeometry(.25,.018,8,60),gold);chestLine.position.set(0,.12,.27);torso.add(chestLine);
 sphere(torso,gold,0,.18,.34,.055,.055,.025);
-
 const arms=[];
 function createArm(side){
- const pivot=new THREE.Group();
- pivot.position.set(side*.42,.22,0);
- torso.add(pivot);
- capsule(pivot,black,side*.04,-.29,0,.105,.43);
- sphere(pivot,gold,side*.04,-.58,0,.11,.11,.11);
- capsule(pivot,black,side*.04,-.83,.01,.09,.38);
- sphere(pivot,skin,side*.04,-1.09,.04,.105,.14,.09);
- sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);
- arms.push({pivot,side});
+ const pivot=new THREE.Group();pivot.position.set(side*.42,.22,0);torso.add(pivot);
+ capsule(pivot,black,side*.04,-.29,0,.105,.43);sphere(pivot,gold,side*.04,-.58,0,.11,.11,.11);
+ capsule(pivot,black,side*.04,-.83,.01,.09,.38);sphere(pivot,skin,side*.04,-1.09,.04,.105,.14,.09);
+ sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);arms.push({pivot,side});
 }
-createArm(-1);
-createArm(1);
-
+createArm(-1);createArm(1);
 capsule(character,skin,0,2.03,0,.105,.22);
-const head=new THREE.Group();
-head.position.set(0,2.47,0);
-character.add(head);
-
-sphere(head,skin,0,0,0,.39,.49,.34);
-sphere(head,hair,0,.18,-.13,.41,.43,.34);
-sphere(head,hair,0,.43,-.02,.40,.22,.35);
-sphere(head,hair,-.17,.30,.22,.22,.19,.13);
-sphere(head,hair,.12,.34,.22,.25,.15,.13);
-sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
+const head=new THREE.Group();head.position.set(0,2.47,0);character.add(head);
+sphere(head,skin,0,0,0,.39,.49,.34);sphere(head,hair,0,.18,-.13,.41,.43,.34);
+sphere(head,hair,0,.43,-.02,.40,.22,.35);sphere(head,hair,-.17,.30,.22,.22,.19,.13);
+sphere(head,hair,.12,.34,.22,.25,.15,.13);sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
 sphere(head,hair,.36,-.12,-.02,.11,.42,.19);
-
 const eyes=[];
 [-1,1].forEach(side=>{
  sphere(head,white,side*.145,.06,.295,.092,.075,.045);
  const eye=sphere(head,iris,side*.145,.06,.335,.047,.052,.02);
- sphere(head,dark,side*.145,.06,.352,.023,.03,.012);
- sphere(head,white,side*.13,.08,.365,.012,.012,.008);
- eyes.push(eye);
- sphere(head,hair,side*.145,.17,.30,.10,.025,.025);
+ sphere(head,dark,side*.145,.06,.352,.023,.03,.012);sphere(head,white,side*.13,.08,.365,.012,.012,.008);
+ eyes.push(eye);sphere(head,hair,side*.145,.17,.30,.10,.025,.025);
 });
-
 sphere(head,skin,0,-.02,.35,.055,.10,.065);
 const mouth=sphere(head,dark,0,-.20,.315,.105,.018,.025);
-sphere(head,skin,-.39,-.02,0,.075,.12,.07);
-sphere(head,skin,.39,-.02,0,.075,.12,.07);
-sphere(head,gold,-.41,-.13,.04,.035,.045,.035);
-sphere(head,gold,.41,-.13,.04,.035,.045,.035);
+sphere(head,skin,-.39,-.02,0,.075,.12,.07);sphere(head,skin,.39,-.02,0,.075,.12,.07);
+sphere(head,gold,-.41,-.13,.04,.035,.045,.035);sphere(head,gold,.41,-.13,.04,.035,.045,.035);
 
-/* =====================================
-   ANIMAÇÕES
-===================================== */
-
-let estado='idle';
+let estado='idle',blink=0,mouthLevel=0;
 const clock=new THREE.Clock();
-let blink=0;
-let mouthLevel=0;
-
 function mudarEstado(novo){estado=novo;}
-
 function animar(){
- requestAnimationFrame(animar);
- const t=clock.getElapsedTime();
-
- torso.position.y=1.35+Math.sin(t*2)*.018;
- torso.scale.y=1+Math.sin(t*2)*.012;
- head.rotation.y=Math.sin(t*.6)*.045;
- head.rotation.z=Math.sin(t*.8)*.018;
-
+ requestAnimationFrame(animar);const t=clock.getElapsedTime();
+ torso.position.y=1.35+Math.sin(t*2)*.018;torso.scale.y=1+Math.sin(t*2)*.012;
+ head.rotation.y=Math.sin(t*.6)*.045;head.rotation.z=Math.sin(t*.8)*.018;
  arms.forEach(({pivot,side},i)=>{
-  let target=0;
-  if(estado==='ouvindo')target=side*.08;
-  if(estado==='pensando')target=side*.18;
-  if(estado==='falando')target=side*.15+Math.sin(t*3+i)*.08;
-  if(estado==='gesto')target=side===1?-.85:.08;
+  let target=0;if(estado==='ouvindo')target=side*.08;if(estado==='pensando')target=side*.18;
+  if(estado==='falando')target=side*.15+Math.sin(t*3+i)*.08;if(estado==='gesto')target=side===1?-.85:.08;
   pivot.rotation.z+=(target-pivot.rotation.z)*.06;
  });
-
  const targetMouth=estado==='falando'?.02+mouthLevel*.075:.018;
  mouth.scale.y+=(targetMouth-mouth.scale.y)*.25;
-
- if(Math.sin(t*1.3)>.997)blink=.15;
- blink=Math.max(0,blink-.025);
- eyes.forEach(eye=>eye.scale.y=.052*(1-blink));
- halo.rotation.z=Math.sin(t*.2)*.08;
+ if(Math.sin(t*1.3)>.997)blink=.15;blink=Math.max(0,blink-.025);
+ eyes.forEach(eye=>eye.scale.y=.052*(1-blink));halo.rotation.z=Math.sin(t*.2)*.08;
  renderer.render(scene,camera);
 }
-
 function resize(){
- const w=container.clientWidth,h=container.clientHeight;
- if(!w||!h)return;
- camera.aspect=w/h;
- camera.updateProjectionMatrix();
- renderer.setSize(w,h);
+ const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
 }
-
-const resizeObserver=new ResizeObserver(resize);
-resizeObserver.observe(container);
-resize();
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)resize();
-});
+const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(container);resize();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();});
 animar();
 
-/* =====================================
-   SISTEMA DE VOZ
-===================================== */
-
-const statusEl=document.getElementById('status');
-const messageEl=document.getElementById('message');
-const micButton=document.getElementById('mic');
-const testButton=document.getElementById('test');
-
-const SpeechRecognition=
- window.SpeechRecognition||window.webkitSpeechRecognition;
-
-let recognition=null;
-let listening=false;
-let speaking=false;
-let processing=false;
-let restartTimer=null;
-let currentAudio=null;
-let audioURL=null;
-let conversation=[];
-
-function status(text,state='idle'){
- statusEl.textContent=text;
- mudarEstado(state);
+/* VOZ E CONVERSA */
+function stopRecognition(){
+ if(recognition){try{recognition.onend=null;recognition.abort();}catch(e){}recognition=null;}
 }
-
-/* =====================================
-   FALA DA SALVE
-===================================== */
-
+function releaseAudio(){
+ if(currentAudio){currentAudio.onended=null;currentAudio.onerror=null;currentAudio.pause();currentAudio.src='';currentAudio=null;}
+ if(audioURL){URL.revokeObjectURL(audioURL);audioURL=null;}
+}
+function pararTudo(){
+ listening=false;clearTimeout(restartTimer);stopRecognition();releaseAudio();
+ speaking=false;processing=false;mouthLevel=0;setStatus('Microfone desligado.');updateControls();
+}
 async function speak(text){
  if(!text||!text.trim())return;
-
- speaking=true;
- processing=true;
- clearTimeout(restartTimer);
-
- if(recognition){
-  try{recognition.abort();}catch(e){}
- }
- if(currentAudio){
-  currentAudio.pause();
-  currentAudio=null;
- }
- if(audioURL){
-  URL.revokeObjectURL(audioURL);
-  audioURL=null;
- }
-
- status('SALVE! está falando...','falando');
- messageEl.textContent='SALVE!: '+text;
- mouthLevel=.6;
-
+ const myGeneration=++speechGeneration;
+ speaking=true;processing=true;clearTimeout(restartTimer);stopRecognition();releaseAudio();
+ setStatus('SALVE! está falando...','falando');messageEl.textContent='SALVE!: '+text;mouthLevel=.6;updateControls();
  try{
-  const response=await fetch('/api/voz',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({text})
-  });
-
-  if(!response.ok){
-   let errorMessage='Não consegui gerar minha voz.';
-   try{
-    const data=await response.json();
-    errorMessage=data.error||errorMessage;
-   }catch(e){}
-   throw new Error(errorMessage);
-  }
-
+  const response=await fetch(apiUrl('/api/voz'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+  if(!response.ok){let detail='Não consegui gerar minha voz.';try{const data=await response.json();detail=data.error||detail;}catch{}throw new Error(detail);}
   const blob=await response.blob();
-  if(!blob.type.includes('audio')){
-   throw new Error('O servidor não retornou um áudio válido.');
-  }
-
-  audioURL=URL.createObjectURL(blob);
-  currentAudio=new Audio(audioURL);
-  currentAudio.volume=1;
-
-  currentAudio.onplay=()=>status('Estou falando com você...','falando');
+  if(!blob.type.includes('audio'))throw new Error('O servidor não retornou um áudio válido.');
+  if(myGeneration!==speechGeneration)return;
+  audioURL=URL.createObjectURL(blob);currentAudio=new Audio(audioURL);currentAudio.volume=1;
   currentAudio.ontimeupdate=()=>{
-   if(currentAudio&&currentAudio.duration){
-    const progress=currentAudio.currentTime/currentAudio.duration;
-    mouthLevel=.15+Math.abs(Math.sin(progress*35))*.65;
-   }
+   if(currentAudio&&currentAudio.duration){const p=currentAudio.currentTime/currentAudio.duration;mouthLevel=.15+Math.abs(Math.sin(p*35))*.65;}
   };
-  currentAudio.onended=finalizarFala;
-  currentAudio.onerror=()=>{
-   finalizarFala();
-   status('Não consegui reproduzir o áudio.');
-  };
-
+  currentAudio.onended=()=>finishSpeech(myGeneration);
+  currentAudio.onerror=()=>{finishSpeech(myGeneration);messageEl.textContent='Não consegui reproduzir o áudio.';};
   await currentAudio.play();
-
  }catch(error){
-  console.error('Erro na voz:',error);
-  finalizarFala();
-  messageEl.textContent='SALVE!: '+error.message;
-  status('Não consegui gerar minha voz.');
+  if(myGeneration!==speechGeneration)return;
+  console.error('Erro na voz:',error);finishSpeech(myGeneration);messageEl.textContent='SALVE!: '+error.message;setStatus('Não consegui gerar minha voz.');
  }
 }
-
-function finalizarFala(){
- speaking=false;
- processing=false;
- mouthLevel=0;
-
- if(audioURL){
-  URL.revokeObjectURL(audioURL);
-  audioURL=null;
- }
- currentAudio=null;
-
- if(listening){
-  status('Estou ouvindo você...','ouvindo');
-  iniciarEscuta();
- }else{
-  status('Estou aqui com você.');
- }
+function finishSpeech(generation){
+ if(generation!==speechGeneration)return;
+ speaking=false;processing=false;mouthLevel=0;releaseAudio();
+ if(listening){setStatus('Estou ouvindo você...','ouvindo');scheduleRecognition(500);}
+ else setStatus('Estou aqui com você.');
+ updateControls();
 }
-
-/* =====================================
-   INTELIGÊNCIA ARTIFICIAL
-===================================== */
-
+function scheduleRecognition(delay=700){
+ clearTimeout(restartTimer);
+ if(listening&&!speaking&&!processing)restartTimer=setTimeout(startRecognition,delay);
+}
 async function conversar(text){
- if(!text||processing||!usuario)return;
-
- processing=true;
- status('Estou pensando...','pensando');
- messageEl.textContent='Você: '+text;
-
- conversation.push({role:'user',content:text});
- conversation=conversation.slice(-20);
-
- await salvarMensagem('user',text);
-
+ const clean=String(text||'').trim();
+ if(!clean||processing||speaking||!usuario)return;
+ processing=true;setStatus('Estou pensando...','pensando');messageEl.textContent='Você: '+clean;updateControls();
+ conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
+ await salvarMensagem('user',clean);
  try{
-  const response=await fetch('/api/chat',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
+  const response=await fetch(apiUrl('/api/chat'),{
+   method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({messages:conversation})
   });
-
-  const data=await response.json();
-
-  if(!response.ok||!data.success){
-   throw new Error(data.error||'Não consegui conversar agora.');
-  }
-
-  const reply=data.reply;
-  conversation.push({role:'assistant',content:reply});
-  conversation=conversation.slice(-20);
-
+  let data={};try{data=await response.json();}catch{}
+  if(!response.ok||!data.success)throw new Error(data.error||`Falha na conversa (${response.status}).`);
+  const reply=String(data.reply||'').trim();if(!reply)throw new Error('A SALVE! não retornou uma resposta.');
+  conversation.push({role:'assistant',content:reply});conversation=conversation.slice(-20);
   await salvarMensagem('assistant',reply);
-  processing=false;
-  await speak(reply);
-
+  processing=false;updateControls();await speak(reply);
  }catch(error){
-  console.error('Erro na conversa:',error);
-  processing=false;
-  const resposta='Desculpe, tive um problema para me conectar. Tente novamente em alguns instantes.';
-  messageEl.textContent=resposta;
-  status('Problema na conexão.');
-  if(listening)iniciarEscuta();
+  console.error('Erro na conversa:',error);processing=false;
+  messageEl.textContent='Não consegui me conectar: '+error.message;setStatus('Problema na conexão.');updateControls();
+  if(listening)scheduleRecognition(1000);
  }
 }
 
-/* =====================================
-   RECONHECIMENTO DE VOZ
-===================================== */
+/* ENVIO POR TEXTO */
+$('chatForm').addEventListener('submit',async e=>{
+ e.preventDefault();const text=chatInput.value.trim();
+ if(!text||processing||speaking||!usuario)return;
+ chatInput.value='';updateControls();await conversar(text);
+});
+chatInput.addEventListener('keydown',e=>{
+ if(e.key==='Escape')chatInput.value='';
+});
 
-function iniciarEscuta(){
+/* MICROFONE: palavra de ativação opcional */
+function startRecognition(){
  if(!SpeechRecognition||!listening||speaking||processing||!usuario)return;
-
- clearTimeout(restartTimer);
- recognition=new SpeechRecognition();
- recognition.lang='pt-BR';
- recognition.continuous=true;
- recognition.interimResults=false;
- recognition.maxAlternatives=1;
-
- recognition.onstart=()=>{
-  if(listening&&!speaking){
-   status('Estou ouvindo você...','ouvindo');
-   micButton.textContent='DESLIGAR MICROFONE';
-  }
- };
-
- recognition.onresult=async(event)=>{
-  if(processing||speaking)return;
-  const result=event.results[event.results.length-1];
-  if(!result||!result[0])return;
-
-  const original=result[0].transcript.trim();
-  const lower=original.toLowerCase();
-  const wakeWords=['salve','gaaiz','gaiz'];
-  const wake=wakeWords.some(word=>lower.includes(word));
-  if(!wake)return;
-
-  const commandText=original
-   .replace(/salve/gi,'')
-   .replace(/gaaiz/gi,'')
-   .replace(/gaiz/gi,'')
-   .replace(/[,.!?]/g,'')
-   .trim();
-
-  try{recognition.stop();}catch(e){}
-
-  if(!commandText){
-   await speak('Opa! Estou aqui. Pode falar!');
-   return;
-  }
+ stopRecognition();
+ const rec=new SpeechRecognition();recognition=rec;
+ rec.lang='pt-BR';rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=1;
+ rec.onstart=()=>{if(listening&&!speaking){setStatus('Estou ouvindo você...','ouvindo');micButton.textContent='DESLIGAR MICROFONE';}};
+ rec.onresult=async event=>{
+  if(processing||speaking||!listening)return;
+  const result=event.results[event.results.length-1];if(!result||!result[0])return;
+  const original=result[0].transcript.trim();if(!original)return;
+  const lower=original.toLocaleLowerCase('pt-BR');
+  const wakePattern=/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/i;
+  const match=lower.match(wakePattern);
+  if(!match)return;
+  const commandText=original.replace(/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/ig,' ').replace(/[,.!?]/g,' ').trim();
+  stopRecognition();
+  if(!commandText){await speak('Opa! Estou aqui. Pode falar!');return;}
   await conversar(commandText);
  };
-
- recognition.onerror=(event)=>{
+ rec.onerror=event=>{
   console.warn('Reconhecimento:',event.error);
   if(event.error==='not-allowed'||event.error==='service-not-allowed'){
-   listening=false;
-   processing=false;
-   micButton.textContent='ATIVAR MICROFONE';
-   status('Permita o acesso ao microfone.');
+   listening=false;clearTimeout(restartTimer);micButton.textContent='ATIVAR MICROFONE';setStatus('Permita o acesso ao microfone.');updateControls();
   }
  };
-
- recognition.onend=()=>{
-  if(listening&&!speaking&&!processing){
-   restartTimer=setTimeout(iniciarEscuta,900);
-  }
- };
-
- try{recognition.start();}
- catch(error){console.warn('Falha ao iniciar microfone:',error);}
+ rec.onend=()=>{if(recognition===rec)recognition=null;if(listening&&!speaking&&!processing)scheduleRecognition(900);};
+ try{rec.start();}catch(error){console.warn('Falha ao iniciar microfone:',error);scheduleRecognition(1200);}
 }
-
-/* =====================================
-   CONTROLES
-===================================== */
-
 micButton.onclick=()=>{
- if(!SpeechRecognition){
-  status('Reconhecimento de voz indisponível neste navegador.');
-  return;
- }
-
- if(listening){
-  listening=false;
-  clearTimeout(restartTimer);
-  if(recognition){
-   try{recognition.abort();}catch(e){}
-  }
-  if(currentAudio){
-   currentAudio.pause();
-   currentAudio=null;
-  }
-  if(audioURL){
-   URL.revokeObjectURL(audioURL);
-   audioURL=null;
-  }
-  speaking=false;
-  processing=false;
-  mouthLevel=0;
-  micButton.textContent='ATIVAR MICROFONE';
-  status('Microfone desligado.');
- }else{
-  listening=true;
-  micButton.textContent='DESLIGAR MICROFONE';
-  iniciarEscuta();
- }
+ if(!SpeechRecognition){setStatus('Reconhecimento de voz indisponível neste navegador. Use o campo de texto.');return;}
+ if(listening){listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;releaseAudio();speaking=false;processing=false;mouthLevel=0;micButton.textContent='ATIVAR MICROFONE';setStatus('Microfone desligado.');updateControls();}
+ else{listening=true;micButton.textContent='DESLIGAR MICROFONE';startRecognition();}
 };
-
 testButton.onclick=async()=>{
  if(processing||speaking)return;
- await speak('Olá! Eu sou a SALVE, sua assistente do Meu Corre. Que bom ter você aqui! Estou pronta para conversar e ajudar no que precisar.');
+ await speak('Olá! Eu sou a SALVE, sua assistente do Meu Corre. Sou uma inteligência artificial e estou pronta para conversar e ajudar no que precisar.');
 };
-
-function pararTudo(){
- listening=false;
- clearTimeout(restartTimer);
- if(recognition){
-  try{recognition.abort();}catch(e){}
- }
- if(currentAudio){
-  currentAudio.pause();
-  currentAudio=null;
- }
- if(audioURL){
-  URL.revokeObjectURL(audioURL);
-  audioURL=null;
- }
- speaking=false;
- processing=false;
- mouthLevel=0;
-}
-
-window.addEventListener('beforeunload',pararTudo);
-
+window.addEventListener('beforeunload',()=>{clearTimeout(restartTimer);stopRecognition();releaseAudio();});
 </script>
 </body>
 </html>
