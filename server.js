@@ -23,14 +23,16 @@ const __dirname = path.dirname(__filename);
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-app.use(helmet({
-  contentSecurityPolicy: false
-}));
+app.use(
+  helmet({
+    contentSecurityPolicy: false
+  })
+);
 
 app.use(express.json({ limit: "1mb" }));
 
 // =====================================
-// CORS - GITHUB PAGES + RENDER
+// CORS
 // =====================================
 
 const originsConfig =
@@ -40,26 +42,37 @@ const originsConfig =
 
 const allowedOrigins = originsConfig
   .split(",")
-  .map(origin => origin.trim())
+  .map(origin => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Permite ferramentas locais e chamadas sem Origin.
+      if (!origin) {
+        return callback(null, true);
+      }
 
-    return callback(
-      new Error("Origem não autorizada pelo CORS.")
-    );
-  },
-  methods: ["GET", "POST", "OPTIONS"],
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization"
-  ],
-  credentials: false
-}));
+      const normalizedOrigin = origin.replace(/\/$/, "");
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("CORS_ORIGIN_DENIED"));
+    },
+
+    methods: ["GET", "POST", "OPTIONS"],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization"
+    ],
+
+    credentials: false,
+    optionsSuccessStatus: 204
+  })
+);
 
 // =====================================
 // LIMITES DE REQUISIÇÕES
@@ -69,7 +82,11 @@ const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Muitas requisições. Aguarde um pouco."
+  }
 });
 
 const chatLimiter = rateLimit({
@@ -87,19 +104,29 @@ const voiceLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Muitas solicitações de voz. Aguarde."
+  }
 });
 
 app.use("/api", apiLimiter);
 
 // =====================================
-// OPENAI - CÉREBRO PRINCIPAL DA SALVE!
+// OPENAI
 // =====================================
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
 const OPENAI_MODEL =
   process.env.OPENAI_MODEL || "gpt-6.2-astra";
+
+const OPENAI_TTS_MODEL =
+  process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts";
+
+const OPENAI_TTS_VOICE =
+  process.env.OPENAI_TTS_VOICE || "coral";
 
 const openai = OPENAI_API_KEY
   ? new OpenAI({
@@ -151,11 +178,12 @@ ESPECIALIDADES:
 - Orientações sobre o Meu Corre.
 
 EXPERIÊNCIA:
-- Responda considerando o contexto da conversa.
+- Responda considerando o contexto recebido.
 - Não repita perguntas já respondidas.
-- Seja objetiva quando a situação exigir.
-- Demonstre interesse genuíno em ajudar.
-- Adapte o tamanho das respostas à necessidade.
+- Seja objetiva quando necessário.
+- Adapte o tamanho das respostas à situação.
+- Se não tiver uma informação, não invente.
+- Não diga que executou uma ação sem executá-la.
 
 SEGURANÇA:
 - Nunca solicite senhas.
@@ -164,14 +192,35 @@ SEGURANÇA:
 - Não invente informações.
 - Seja transparente sobre suas limitações.
 - Peça confirmação antes de ações sensíveis.
-- Não afirme que realizou ações que não executou.
 
 PERSONALIDADE:
 Seja inteligente, prestativa, simpática,
-confiável e humanizada.
+confiável, natural e humanizada.
 
 Você é a SALVE! do Meu Corre.
 `;
+
+// =====================================
+// FUNÇÕES AUXILIARES
+// =====================================
+
+function sendError(res, status, message) {
+  return res.status(status).json({
+    success: false,
+    assistant: "SALVE!",
+    error: message
+  });
+}
+
+function isValidMessage(item) {
+  return (
+    item &&
+    ["user", "assistant"].includes(item.role) &&
+    typeof item.content === "string" &&
+    item.content.trim().length > 0 &&
+    item.content.length <= 4000
+  );
+}
 
 // =====================================
 // STATUS DO SERVIDOR
@@ -184,40 +233,35 @@ app.get("/health", (req, res) => {
     app: "Meu Corre",
     assistant: "SALVE!",
     chat: Boolean(openai),
-    voice: Boolean(openai),
+    voiceConfigured: Boolean(openai),
     provider: openai ? "OpenAI" : null,
     model: openai ? OPENAI_MODEL : null,
-    voiceProvider: openai ? "OpenAI" : null,
+    voiceModel: openai ? OPENAI_TTS_MODEL : null,
     timestamp: new Date().toISOString()
   });
 });
 
 // =====================================
-// CONVERSA INTELIGENTE - OPENAI
+// CONVERSA INTELIGENTE
 // =====================================
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
   try {
     if (!openai) {
-      return res.status(503).json({
-        success: false,
-        error: "OpenAI não configurada no servidor."
-      });
+      return sendError(
+        res,
+        503,
+        "OpenAI não configurada no servidor."
+      );
     }
 
-    const { message, messages } = req.body || {};
+    const body = req.body || {};
 
     let history = [];
 
-    if (Array.isArray(messages)) {
-      history = messages
-        .filter(item =>
-          item &&
-          ["user", "assistant"].includes(item.role) &&
-          typeof item.content === "string" &&
-          item.content.trim().length > 0 &&
-          item.content.length <= 4000
-        )
+    if (Array.isArray(body.messages)) {
+      history = body.messages
+        .filter(isValidMessage)
         .slice(-20)
         .map(item => ({
           role: item.role,
@@ -225,27 +269,31 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         }));
 
     } else if (
-      typeof message === "string" &&
-      message.trim().length > 0 &&
-      message.length <= 4000
+      typeof body.message === "string" &&
+      body.message.trim().length > 0 &&
+      body.message.length <= 4000
     ) {
-      history = [{
-        role: "user",
-        content: message.trim()
-      }];
+      history = [
+        {
+          role: "user",
+          content: body.message.trim()
+        }
+      ];
 
     } else {
-      return res.status(400).json({
-        success: false,
-        error: "Envie uma mensagem válida."
-      });
+      return sendError(
+        res,
+        400,
+        "Envie uma mensagem válida."
+      );
     }
 
     if (!history.length) {
-      return res.status(400).json({
-        success: false,
-        error: "Não existem mensagens válidas."
-      });
+      return sendError(
+        res,
+        400,
+        "Não existem mensagens válidas."
+      );
     }
 
     const totalCharacters = history.reduce(
@@ -254,28 +302,38 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     );
 
     if (totalCharacters > 20000) {
-      return res.status(400).json({
-        success: false,
-        error: "Histórico muito grande."
-      });
+      return sendError(
+        res,
+        400,
+        "O histórico ultrapassou o limite permitido."
+      );
     }
 
-    // A primeira mensagem precisa ser do usuário.
+    // O histórico precisa começar com uma mensagem do usuário.
     while (
-      history.length &&
+      history.length > 0 &&
       history[0].role !== "user"
     ) {
       history.shift();
     }
 
     if (!history.length) {
-      return res.status(400).json({
-        success: false,
-        error: "Envie uma mensagem do usuário."
-      });
+      return sendError(
+        res,
+        400,
+        "Envie uma mensagem do usuário."
+      );
     }
 
-    // Inteligência principal da SALVE!
+    // A última mensagem também precisa ser do usuário.
+    if (history[history.length - 1].role !== "user") {
+      return sendError(
+        res,
+        400,
+        "A última mensagem precisa ser do usuário."
+      );
+    }
+
     const response = await openai.responses.create({
       model: OPENAI_MODEL,
       instructions: SYSTEM_PROMPT,
@@ -286,17 +344,19 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     const reply = response.output_text?.trim();
 
     if (!reply) {
-      return res.status(502).json({
-        success: false,
-        error: "A OpenAI não retornou uma resposta."
-      });
+      console.error("OpenAI retornou uma resposta vazia.");
+
+      return sendError(
+        res,
+        502,
+        "A SALVE não conseguiu gerar uma resposta."
+      );
     }
 
     return res.status(200).json({
       success: true,
       assistant: "SALVE!",
       provider: "OpenAI",
-      model: OPENAI_MODEL,
       reply,
       timestamp: new Date().toISOString()
     });
@@ -309,37 +369,65 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     );
 
     if (error.status === 429) {
-      return res.status(429).json({
-        success: false,
-        error: "Limite da OpenAI atingido. Aguarde."
-      });
+      return sendError(
+        res,
+        429,
+        "Limite de utilização atingido. Aguarde um pouco."
+      );
     }
 
     if (error.status === 401) {
-      return res.status(502).json({
-        success: false,
-        error: "A chave de acesso da OpenAI é inválida."
-      });
+      return sendError(
+        res,
+        502,
+        "A chave de acesso da OpenAI é inválida."
+      );
     }
 
-    return res.status(500).json({
-      success: false,
-      error: "Não foi possível conversar com SALVE agora."
-    });
+    if (error.status === 400) {
+      return sendError(
+        res,
+        502,
+        "A solicitação enviada à inteligência artificial foi rejeitada."
+      );
+    }
+
+    if (error.name === "APIConnectionTimeoutError") {
+      return sendError(
+        res,
+        504,
+        "A SALVE demorou para responder. Tente novamente."
+      );
+    }
+
+    if (error.status >= 500) {
+      return sendError(
+        res,
+        502,
+        "O serviço de inteligência artificial está temporariamente indisponível."
+      );
+    }
+
+    return sendError(
+      res,
+      500,
+      "Não foi possível conversar com a SALVE agora."
+    );
   }
 });
 
 // =====================================
-// VOZ NATURAL DA SALVE! - OPENAI
+// VOZ NATURAL DA SALVE!
 // =====================================
 
 app.post("/api/voz", voiceLimiter, async (req, res) => {
   try {
     if (!openai) {
-      return res.status(503).json({
-        success: false,
-        error: "Voz neural não configurada."
-      });
+      return sendError(
+        res,
+        503,
+        "Serviço de voz não configurado."
+      );
     }
 
     const { text } = req.body || {};
@@ -349,15 +437,16 @@ app.post("/api/voz", voiceLimiter, async (req, res) => {
       !text.trim() ||
       text.length > 3000
     ) {
-      return res.status(400).json({
-        success: false,
-        error: "Texto inválido. Limite de 3.000 caracteres."
-      });
+      return sendError(
+        res,
+        400,
+        "Texto inválido. O limite é de 3.000 caracteres."
+      );
     }
 
     const audio = await openai.audio.speech.create({
-      model: "gpt-4o-mini-tts",
-      voice: "coral",
+      model: OPENAI_TTS_MODEL,
+      voice: OPENAI_TTS_VOICE,
       input: text.trim(),
       instructions: `
 Fale em português brasileiro.
@@ -392,13 +481,31 @@ Evite parecer uma leitura automática.
   } catch (error) {
     console.error(
       "Erro na voz SALVE:",
+      error.status || "",
       error.message
     );
 
-    return res.status(500).json({
-      success: false,
-      error: "Não consegui gerar a voz da SALVE."
-    });
+    if (error.status === 401) {
+      return sendError(
+        res,
+        502,
+        "A chave de acesso da OpenAI é inválida."
+      );
+    }
+
+    if (error.status === 429) {
+      return sendError(
+        res,
+        429,
+        "Limite de geração de voz atingido. Aguarde."
+      );
+    }
+
+    return sendError(
+      res,
+      502,
+      "Não foi possível gerar a voz da SALVE."
+    );
   }
 });
 
@@ -417,7 +524,7 @@ app.get("/", (req, res) => {
 // =====================================
 
 app.use((req, res) => {
-  res.status(404).json({
+  return res.status(404).json({
     success: false,
     error: "Rota não encontrada."
   });
@@ -438,33 +545,37 @@ app.use((error, req, res, next) => {
   }
 
   if (error.type === "entity.too.large") {
-    return res.status(413).json({
-      success: false,
-      error: "Requisição muito grande."
-    });
+    return sendError(
+      res,
+      413,
+      "Requisição muito grande."
+    );
   }
 
   if (
     error instanceof SyntaxError &&
     error.status === 400
   ) {
-    return res.status(400).json({
-      success: false,
-      error: "Formato JSON inválido."
-    });
+    return sendError(
+      res,
+      400,
+      "Formato JSON inválido."
+    );
   }
 
-  if (error.message?.includes("CORS")) {
-    return res.status(403).json({
-      success: false,
-      error: "Origem não autorizada."
-    });
+  if (error.message === "CORS_ORIGIN_DENIED") {
+    return sendError(
+      res,
+      403,
+      "Origem não autorizada."
+    );
   }
 
-  return res.status(500).json({
-    success: false,
-    error: "Erro interno do servidor."
-  });
+  return sendError(
+    res,
+    500,
+    "Erro interno do servidor."
+  );
 });
 
 // =====================================
@@ -475,19 +586,22 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("--------------------------------");
   console.log("MEU CORRE - SERVIDOR ONLINE");
   console.log("--------------------------------");
+
   console.log(`Porta: ${PORT}`);
+
   console.log(
     `SALVE!: ${openai ? "OPENAI CONFIGURADA" : "OPENAI NÃO CONFIGURADA"}`
   );
+
   console.log(`Cérebro: ${OPENAI_MODEL}`);
-  console.log(
-    `Voz neural: ${openai ? "DISPONÍVEL" : "INDISPONÍVEL"}`
-  );
+  console.log(`Voz: ${OPENAI_TTS_MODEL}`);
+  console.log(`Voz selecionada: ${OPENAI_TTS_VOICE}`);
+
   console.log("--------------------------------");
 
   if (!allowedOrigins.length) {
     console.warn(
-      "AVISO: Configure CORS_ORIGIN no Render."
+      "ATENÇÃO: Configure CORS_ORIGIN nas variáveis do Render."
     );
   }
 });
