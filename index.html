@@ -566,7 +566,9 @@ async function conversar(text){
    throw new Error('O servidor respondeu em um formato inesperado. Verifique a API de conversa.');
   }
 
-  if(!response.ok||!data.success){
+  /* Aceita APIs que retornam {reply: "..."} ou {success: true, reply: "..."}.
+     Só considera falha explícita quando success vier como false. */
+  if(!response.ok||data.success===false){
    throw new Error(data.error||`Falha na conversa (${response.status}).`);
   }
 
