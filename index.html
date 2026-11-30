@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -82,10 +83,9 @@ import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuth
 import {getFirestore,doc,setDoc,addDoc,collection,serverTimestamp,query,orderBy,limit,getDocs} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-/* ENDEREÇO DO SERVIÇO RENDER */
-const API_BASE = 'https://meu-corre-salve.onrender.com';
-const CHAT_TIMEOUT = 120000;
-const VOICE_TIMEOUT = 120000;
+const API_BASE='https://meu-corre-salve.onrender.com';
+const CHAT_TIMEOUT=120000;
+const VOICE_TIMEOUT=120000;
 
 const firebaseConfig={
  apiKey:"AIzaSyDFjkug0b2UGy4h-YmJ6V8uwmD2x3OKF4Q",
@@ -106,8 +106,7 @@ let recognition=null,listening=false,speaking=false,processing=false;
 let restartTimer=null,currentAudio=null,audioURL=null;
 let speechGeneration=0;
 let estado='idle',blink=0,mouthLevel=0;
-let voicesLoaded=false;
-let audioContext=null,audioUnlocked=false;
+let audioContext=null;
 
 const $=id=>document.getElementById(id);
 const authScreen=$('auth'),authForm=$('authForm'),authError=$('authError');
@@ -120,6 +119,163 @@ function apiUrl(path){
  return API_BASE.replace(/\/+$/,'')+path;
 }
 
+/* =====================================
+   SALVE! — INTELIGÊNCIA HÍBRIDA
+===================================== */
+
+const LOCAL_PREFIX='meucorre_salve_v2_';
+const localKey=()=>LOCAL_PREFIX+(usuario?.uid||'visitante');
+
+function lerLocal(){
+ try{
+  const v=JSON.parse(localStorage.getItem(localKey())||'{}');
+  return {
+   ganhos:Array.isArray(v.ganhos)?v.ganhos:[],
+   despesas:Array.isArray(v.despesas)?v.despesas:[],
+   mensagens:Array.isArray(v.mensagens)?v.mensagens:[],
+   pendentes:Array.isArray(v.pendentes)?v.pendentes:[],
+   financeiroPendentes:Array.isArray(v.financeiroPendentes)?v.financeiroPendentes:[]
+  };
+ }catch(e){
+  console.warn('Leitura local:',e);
+  return {ganhos:[],despesas:[],mensagens:[],pendentes:[],financeiroPendentes:[]};
+ }
+}
+
+function gravarLocal(v){
+ try{
+  localStorage.setItem(localKey(),JSON.stringify(v));
+  return true;
+ }catch(e){
+  console.error('Armazenamento local:',e);
+  return false;
+ }
+}
+
+function moeda(v){
+ return Number(v||0).toLocaleString('pt-BR',{
+  style:'currency',currency:'BRL'
+ });
+}
+
+function novoId(){
+ return globalThis.crypto?.randomUUID?.()||
+ ('id_'+Date.now()+'_'+Math.random().toString(36).slice(2));
+}
+
+function guardarMensagemLocal(role,content){
+ if(!usuario)return;
+ const v=lerLocal();
+ v.mensagens.push({role,content,data:new Date().toISOString()});
+ v.mensagens=v.mensagens.slice(-40);
+ v.pendentes.push({id:novoId(),role,content});
+ gravarLocal(v);
+}
+
+function registrarFinanceiro(tipo,valor,descricao=''){
+ const v=lerLocal();
+ const item={
+  id:novoId(),
+  valor:Number(valor),
+  descricao,
+  data:new Date().toISOString()
+ };
+ v[tipo].push(item);
+ v.financeiroPendentes.push({id:item.id,tipo,...item});
+ gravarLocal(v);
+}
+
+function respostaOffline(texto){
+ const frase=String(texto||'').trim().toLocaleLowerCase('pt-BR');
+ const v=lerLocal();
+ const m=frase.match(/(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/);
+ const valor=m?Number(m[1].replace(',','.')):NaN;
+
+ if(/^(ajuda|ajuda offline|comandos)$/.test(frase)){
+  return 'Estou no modo offline! Posso registrar ganhos e despesas e consultar seu saldo. Exemplos: registrar ganho 80; registrar despesa 15 almoço; consultar saldo.';
+ }
+
+ if(/(consultar|ver|meu|qual|quanto).*(saldo|ganho|gasto|despesa)|^(saldo|resumo)$/.test(frase)){
+  const ganhos=v.ganhos.reduce((s,x)=>s+Number(x.valor||0),0);
+  const despesas=v.despesas.reduce((s,x)=>s+Number(x.valor||0),0);
+  return 'Resumo salvo neste aparelho: ganhos '+moeda(ganhos)+', despesas '+moeda(despesas)+', saldo '+moeda(ganhos-despesas)+'.';
+ }
+
+ if(/(ganho|ganhei|recebi|faturei|registrar ganho)/.test(frase)){
+  if(!Number.isFinite(valor)||valor<=0)
+   return 'Informe o valor. Exemplo: registrar ganho 80.';
+  registrarFinanceiro('ganhos',valor,'Ganho');
+  return 'Boa! Registrei '+moeda(valor)+' de ganho neste aparelho. Vou sincronizar quando a internet voltar.';
+ }
+
+ if(/(despesa|gastei|gasto|paguei|abasteci|comprei|registrar despesa)/.test(frase)){
+  if(!Number.isFinite(valor)||valor<=0)
+   return 'Informe o valor. Exemplo: registrar despesa 15 almoço.';
+  const descricao=frase
+   .replace(/.*?(?:despesa|gastei|gasto|paguei|abasteci|comprei)\s*/,'')
+   .replace(/^r?\$?\s*\d+(?:[.,]\d{1,2})?\s*/,'')
+   .trim();
+  registrarFinanceiro('despesas',valor,descricao||'Despesa');
+  return 'Anotei '+moeda(valor)+' de despesa neste aparelho. Vou sincronizar quando a internet voltar.';
+ }
+
+ return 'Estou sem internet. Ainda posso registrar ganhos e despesas e consultar seu saldo. Diga “ajuda offline” para ver exemplos.';
+}
+
+async function sincronizarPendentes(){
+ if(!usuario||!navigator.onLine)return;
+
+ const v=lerLocal();
+ const mensagensRestantes=[];
+
+ for(const item of v.pendentes){
+  try{
+   await setDoc(doc(db,'usuarios',usuario.uid,'conversas',item.id),{
+    role:item.role,
+    content:item.content,
+    criadoEm:serverTimestamp(),
+    offline:true
+   });
+  }catch(e){
+   mensagensRestantes.push(item);
+  }
+ }
+
+ const financeiroRestante=[];
+
+ for(const item of v.financeiroPendentes){
+  try{
+   await setDoc(doc(db,'usuarios',usuario.uid,'financeiro',item.id),{
+    tipo:item.tipo,
+    valor:item.valor,
+    descricao:item.descricao||'',
+    data:item.data,
+    sincronizadoEm:serverTimestamp()
+   });
+  }catch(e){
+   financeiroRestante.push(item);
+  }
+ }
+
+ v.pendentes=mensagensRestantes;
+ v.financeiroPendentes=financeiroRestante;
+ gravarLocal(v);
+}
+
+function atualizarEstadoConexao(){
+ if(navigator.onLine){
+  setStatus('Conectada. Estou pronta para ajudar.');
+  sincronizarPendentes();
+ }else{
+  setStatus('Sem internet — modo offline ativo.');
+ }
+}
+
+window.addEventListener('online',atualizarEstadoConexao);
+window.addEventListener('offline',atualizarEstadoConexao);
+
+/* CONEXÃO COM O SERVIDOR */
+
 async function fetchWithTimeout(url,options={},timeout=CHAT_TIMEOUT){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeout);
@@ -127,20 +283,23 @@ async function fetchWithTimeout(url,options={},timeout=CHAT_TIMEOUT){
   return await fetch(url,{...options,signal:controller.signal});
  }catch(error){
   if(error.name==='AbortError'){
-   throw new Error('O servidor demorou demais para responder. O Render pode estar iniciando; tente novamente em alguns segundos.');
+   throw new Error('O servidor demorou demais para responder. Tente novamente.');
   }
-  if(!navigator.onLine)throw new Error('Você está sem conexão com a internet.');
-  throw new Error('Não consegui alcançar o servidor. Verifique sua conexão e tente novamente.');
+  if(!navigator.onLine)
+   throw new Error('Você está sem conexão com a internet.');
+  throw new Error('Não consegui alcançar o servidor. Verifique sua conexão.');
  }finally{
   clearTimeout(timer);
  }
 }
 
 function mudarEstado(novo){estado=novo;}
+
 function setStatus(text,state='idle'){
  statusEl.textContent=text;
  mudarEstado(state);
 }
+
 function updateControls(){
  const busy=processing||speaking;
  sendButton.disabled=!usuario||busy||!chatInput.value.trim();
@@ -149,43 +308,44 @@ function updateControls(){
  testButton.disabled=!usuario||busy;
 }
 
-/* PREPARA o áudio no gesto do usuário para reduzir bloqueios do Chrome. */
+/* ÁUDIO */
+
 async function unlockAudio(){
  try{
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(AudioContextClass){
    if(!audioContext)audioContext=new AudioContextClass();
    if(audioContext.state==='suspended')await audioContext.resume();
-   audioUnlocked=audioContext.state==='running';
   }
  }catch(error){
-  console.warn('Não foi possível preparar o áudio:',error);
+  console.warn('Preparação do áudio:',error);
  }
  try{
   if('speechSynthesis' in window){
    speechSynthesis.getVoices();
    speechSynthesis.cancel();
   }
- }catch(error){
-  console.warn('Preparação da voz nativa:',error);
- }
+ }catch(error){}
 }
+
 function carregarVozes(){
- if(!('speechSynthesis' in window))return;
- const voices=speechSynthesis.getVoices();
- voicesLoaded=voices.length>0;
+ if('speechSynthesis' in window)speechSynthesis.getVoices();
 }
+
 if('speechSynthesis' in window){
  carregarVozes();
  speechSynthesis.onvoiceschanged=carregarVozes;
 }
 
 /* AUTENTICAÇÃO */
+
 toggleAuth.onclick=()=>{
  cadastro=!cadastro;
  authSubmit.textContent=cadastro?'CRIAR CONTA':'ENTRAR';
  toggleAuth.textContent=cadastro?'JÁ TENHO CONTA':'CRIAR UMA CONTA';
- $('authDescription').textContent=cadastro?'Crie sua conta no Meu Corre.':'Entre na sua conta para conversar com a SALVE!';
+ $('authDescription').textContent=cadastro?
+  'Crie sua conta no Meu Corre.':
+  'Entre na sua conta para conversar com a SALVE!';
  $('password').autocomplete=cadastro?'new-password':'current-password';
  authError.textContent='';
 };
@@ -194,12 +354,17 @@ authForm.onsubmit=async e=>{
  e.preventDefault();
  authError.textContent='';
  authSubmit.disabled=true;
- const email=$('email').value.trim(),password=$('password').value;
+
+ const email=$('email').value.trim();
+ const password=$('password').value;
+
  try{
   if(cadastro){
    const result=await createUserWithEmailAndPassword(auth,email,password);
    await setDoc(doc(db,'usuarios',result.user.uid),{
-    email:result.user.email,criadoEm:serverTimestamp(),perfil:'entregador'
+    email:result.user.email,
+    criadoEm:serverTimestamp(),
+    perfil:'entregador'
    });
   }else{
    await signInWithEmailAndPassword(auth,email,password);
@@ -213,7 +378,8 @@ authForm.onsubmit=async e=>{
    'auth/invalid-credential':'E-mail ou senha incorretos.',
    'auth/network-request-failed':'Verifique sua conexão com a internet.'
   };
-  authError.textContent=errors[error.code]||'Não foi possível entrar. Verifique sua conexão e o Firebase.';
+  authError.textContent=errors[error.code]||
+   'Não foi possível entrar. Verifique sua conexão e o Firebase.';
  }finally{
   authSubmit.disabled=false;
  }
@@ -221,13 +387,18 @@ authForm.onsubmit=async e=>{
 
 onAuthStateChanged(auth,async user=>{
  usuario=user;
+
  if(user){
   authScreen.classList.add('hidden');
   $('accountName').textContent=user.email||'Entregador';
   $('logout').classList.remove('hidden');
+
   try{
    await carregarHistorico();
-   setStatus('Estou aqui com você.');
+   atualizarEstadoConexao();
+   setStatus(navigator.onLine?
+    'Estou aqui com você.':
+    'Sem internet — modo offline ativo.');
    messageEl.textContent='SALVE! está pronta para conversar.';
   }catch(error){
    console.error('Histórico:',error);
@@ -241,6 +412,7 @@ onAuthStateChanged(auth,async user=>{
   $('accountName').textContent='Desconectado';
   $('logout').classList.add('hidden');
  }
+
  updateControls();
 });
 
@@ -249,41 +421,62 @@ $('logout').onclick=async()=>{
  await signOut(auth);
 };
 
-/* FIRESTORE: histórico individual por usuário */
+/* HISTÓRICO E FIRESTORE */
+
 async function salvarMensagem(role,content){
  if(!usuario)return;
- try{
-  await addDoc(collection(db,'usuarios',usuario.uid,'conversas'),{
-   role,content,criadoEm:serverTimestamp()
-  });
- }catch(error){
-  console.error('Erro ao salvar conversa:',error);
- }
-}
-async function carregarHistorico(){
- if(!usuario)return;
- const q=query(
-  collection(db,'usuarios',usuario.uid,'conversas'),
-  orderBy('criadoEm','desc'),
-  limit(20)
- );
- const result=await getDocs(q);
- conversation=result.docs.reverse().map(item=>{
-  const data=item.data();
-  return {role:data.role,content:data.content};
- }).filter(item=>
-  ['user','assistant'].includes(item.role)&&
-  typeof item.content==='string'&&item.content.trim()
- ).slice(-20);
+ guardarMensagemLocal(role,content);
+ if(!navigator.onLine)return;
+ await sincronizarPendentes();
 }
 
-/* CENA 3D */
-const container=$('avatar'),scene=new THREE.Scene();
+async function carregarHistorico(){
+ if(!usuario)return;
+
+ if(!navigator.onLine){
+  conversation=lerLocal().mensagens.slice(-20)
+   .map(x=>({role:x.role,content:x.content}));
+  return;
+ }
+
+ try{
+  const q=query(
+   collection(db,'usuarios',usuario.uid,'conversas'),
+   orderBy('criadoEm','desc'),
+   limit(20)
+  );
+
+  const result=await getDocs(q);
+
+  conversation=result.docs.reverse().map(item=>{
+   const data=item.data();
+   return {role:data.role,content:data.content};
+  }).filter(item=>
+   ['user','assistant'].includes(item.role)&&
+   typeof item.content==='string'&&item.content.trim()
+  ).slice(-20);
+
+  if(!conversation.length){
+   conversation=lerLocal().mensagens.slice(-20)
+    .map(x=>({role:x.role,content:x.content}));
+  }
+ }catch(error){
+  console.warn('Histórico remoto indisponível:',error);
+  conversation=lerLocal().mensagens.slice(-20)
+   .map(x=>({role:x.role,content:x.content}));
+ }
+}
+
+/* PERSONAGEM 3D */
+
+const container=$('avatar');
+const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(35,1,.1,100);
 camera.position.set(0,1.35,6.8);
 camera.lookAt(0,1.15,0);
 
 let renderer=null;
+
 try{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -292,18 +485,23 @@ try{
  renderer.toneMappingExposure=1.25;
  container.appendChild(renderer.domElement);
 }catch(error){
- console.warn('WebGL indisponível; mantendo a interface sem animação 3D:',error);
+ console.warn('WebGL indisponível:',error);
  container.textContent='✦';
  container.style.cssText='display:grid;place-items:center;color:#e9bd59;font-size:90px;text-shadow:0 0 35px #d9a83d';
 }
 
 scene.add(new THREE.HemisphereLight(0xffe7b5,0x17101c,2));
 const keyLight=new THREE.DirectionalLight(0xffe3a0,3);
-keyLight.position.set(3,5,5);scene.add(keyLight);
+keyLight.position.set(3,5,5);
+scene.add(keyLight);
+
 const fillLight=new THREE.PointLight(0xc18b35,35,10);
-fillLight.position.set(-3,2,3);scene.add(fillLight);
+fillLight.position.set(-3,2,3);
+scene.add(fillLight);
+
 const rimLight=new THREE.PointLight(0xffc64c,45,8);
-rimLight.position.set(0,3,-2);scene.add(rimLight);
+rimLight.position.set(0,3,-2);
+scene.add(rimLight);
 
 const gold=new THREE.MeshStandardMaterial({color:0xd6a638,metalness:.8,roughness:.25});
 const black=new THREE.MeshStandardMaterial({color:0x151515,metalness:.45,roughness:.38});
@@ -320,6 +518,7 @@ function sphere(parent,material,x,y,z,sx,sy,sz){
  parent.add(mesh);
  return mesh;
 }
+
 function capsule(parent,material,x,y,z,r,length){
  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,length,6,16),material);
  mesh.position.set(x,y,z);
@@ -342,6 +541,7 @@ const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();
 leftLeg.position.set(-.23,.65,0);
 rightLeg.position.set(.23,.65,0);
 character.add(leftLeg,rightLeg);
+
 [leftLeg,rightLeg].forEach(leg=>{
  capsule(leg,black,0,-.42,0,.14,.65);
  sphere(leg,gold,0,-.84,.08,.16,.045,.22);
@@ -353,12 +553,14 @@ torso.position.set(0,1.35,0);
 character.add(torso);
 capsule(torso,black,0,0,0,.34,.65);
 sphere(torso,black,0,-.38,0,.34,.22,.23);
+
 const chestLine=new THREE.Mesh(new THREE.TorusGeometry(.25,.018,8,60),gold);
 chestLine.position.set(0,.12,.27);
 torso.add(chestLine);
 sphere(torso,gold,0,.18,.34,.055,.055,.025);
 
 const arms=[];
+
 function createArm(side){
  const pivot=new THREE.Group();
  pivot.position.set(side*.42,.22,0);
@@ -370,13 +572,16 @@ function createArm(side){
  sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);
  arms.push({pivot,side});
 }
+
 createArm(-1);
 createArm(1);
 
 capsule(character,skin,0,2.03,0,.105,.22);
+
 const head=new THREE.Group();
 head.position.set(0,2.47,0);
 character.add(head);
+
 sphere(head,skin,0,0,0,.39,.49,.34);
 sphere(head,hair,0,.18,-.13,.41,.43,.34);
 sphere(head,hair,0,.43,-.02,.40,.22,.35);
@@ -386,6 +591,7 @@ sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
 sphere(head,hair,.36,-.12,-.02,.11,.42,.19);
 
 const eyes=[];
+
 [-1,1].forEach(side=>{
  sphere(head,white,side*.145,.06,.295,.092,.075,.045);
  const eye=sphere(head,iris,side*.145,.06,.335,.047,.052,.02);
@@ -394,6 +600,7 @@ const eyes=[];
  eyes.push(eye);
  sphere(head,hair,side*.145,.17,.30,.10,.025,.025);
 });
+
 sphere(head,skin,0,-.02,.35,.055,.10,.065);
 const mouth=sphere(head,dark,0,-.20,.315,.105,.018,.025);
 sphere(head,skin,-.39,-.02,0,.075,.12,.07);
@@ -402,13 +609,16 @@ sphere(head,gold,-.41,-.13,.04,.035,.045,.035);
 sphere(head,gold,.41,-.13,.04,.035,.045,.035);
 
 const clock=new THREE.Clock();
+
 function animar(){
  requestAnimationFrame(animar);
  const t=clock.getElapsedTime();
+
  torso.position.y=1.35+Math.sin(t*2)*.018;
  torso.scale.y=1+Math.sin(t*2)*.012;
  head.rotation.y=Math.sin(t*.6)*.045;
  head.rotation.z=Math.sin(t*.8)*.018;
+
  arms.forEach(({pivot,side},i)=>{
   let target=0;
   if(estado==='ouvindo')target=side*.08;
@@ -417,14 +627,19 @@ function animar(){
   if(estado==='gesto')target=side===1?-.85:.08;
   pivot.rotation.z+=(target-pivot.rotation.z)*.06;
  });
+
  const targetMouth=estado==='falando'?.02+mouthLevel*.075:.018;
  mouth.scale.y+=(targetMouth-mouth.scale.y)*.25;
+
  if(Math.sin(t*1.3)>.997)blink=.15;
  blink=Math.max(0,blink-.025);
  eyes.forEach(eye=>eye.scale.y=.052*(1-blink));
+
  halo.rotation.z=Math.sin(t*.2)*.08;
+
  if(renderer)renderer.render(scene,camera);
 }
+
 function resize(){
  const w=container.clientWidth,h=container.clientHeight;
  if(!w||!h)return;
@@ -432,15 +647,19 @@ function resize(){
  camera.updateProjectionMatrix();
  if(renderer)renderer.setSize(w,h);
 }
+
 const resizeObserver=new ResizeObserver(resize);
 resizeObserver.observe(container);
 resize();
+
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden)resize();
 });
+
 animar();
 
 /* VOZ E CONVERSA */
+
 function stopRecognition(){
  if(recognition){
   try{
@@ -450,6 +669,7 @@ function stopRecognition(){
   recognition=null;
  }
 }
+
 function releaseAudio(){
  if(currentAudio){
   currentAudio.onended=null;
@@ -464,6 +684,7 @@ function releaseAudio(){
   audioURL=null;
  }
 }
+
 function pararTudo(){
  listening=false;
  clearTimeout(restartTimer);
@@ -481,11 +702,12 @@ function pararTudo(){
 function falarComVozNativa(text,generation){
  return new Promise((resolve,reject)=>{
   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
-   reject(new Error('A voz nativa não está disponível neste navegador.'));
+   reject(new Error('A voz nativa não está disponível.'));
    return;
   }
 
   speechSynthesis.cancel();
+
   const utterance=new SpeechSynthesisUtterance(text);
   utterance.lang='pt-BR';
   utterance.rate=.95;
@@ -494,18 +716,18 @@ function falarComVozNativa(text,generation){
 
   const voices=speechSynthesis.getVoices();
   const voice=voices.find(v=>v.lang.toLowerCase()==='pt-br')
-    ||voices.find(v=>v.lang.toLowerCase().startsWith('pt'));
+   ||voices.find(v=>v.lang.toLowerCase().startsWith('pt'));
+
   if(voice)utterance.voice=voice;
 
   utterance.onstart=()=>{
    if(generation!==speechGeneration)return;
    setStatus('SALVE! está falando...','falando');
   };
-  utterance.onend=()=>{
-   if(generation===speechGeneration)resolve();
-   else resolve();
-  };
-  utterance.onerror=(event)=>{
+
+  utterance.onend=()=>resolve();
+
+  utterance.onerror=event=>{
    reject(new Error('A voz nativa falhou: '+(event.error||'erro desconhecido')));
   };
 
@@ -519,18 +741,23 @@ function falarComVozNativa(text,generation){
 
 async function speak(text){
  if(!text||!text.trim())return;
+
  const myGeneration=++speechGeneration;
  speaking=true;
  processing=true;
+
  clearTimeout(restartTimer);
  stopRecognition();
  releaseAudio();
+
  setStatus('SALVE! está preparando a voz...','falando');
  messageEl.textContent='SALVE!: '+text;
  mouthLevel=.35;
  updateControls();
 
  try{
+  if(!navigator.onLine)throw new Error('Offline: usar voz nativa.');
+
   const response=await fetchWithTimeout(
    apiUrl('/api/voz'),
    {
@@ -551,9 +778,11 @@ async function speak(text){
   }
 
   const blob=await response.blob();
+
   if(!blob.size||!blob.type.includes('audio')){
-   throw new Error('O servidor não retornou um arquivo de áudio válido.');
+   throw new Error('O servidor não retornou áudio válido.');
   }
+
   if(myGeneration!==speechGeneration)return;
 
   audioURL=URL.createObjectURL(blob);
@@ -573,7 +802,7 @@ async function speak(text){
 
   await new Promise((resolve,reject)=>{
    currentAudio.onended=resolve;
-   currentAudio.onerror=()=>reject(new Error('O Chrome não conseguiu decodificar ou reproduzir o MP3.'));
+   currentAudio.onerror=()=>reject(new Error('Falha na reprodução do áudio.'));
   });
 
   if(myGeneration===speechGeneration)finishSpeech(myGeneration);
@@ -581,39 +810,45 @@ async function speak(text){
 
  }catch(error){
   if(myGeneration!==speechGeneration)return;
-  console.error('Erro na voz neural:',error);
+
+  console.warn('Voz neural indisponível:',error);
   releaseAudio();
 
   try{
-   setStatus('Tentando voz alternativa do celular...','falando');
+   setStatus('Usando voz alternativa do celular...','falando');
    await falarComVozNativa(text,myGeneration);
+
    if(myGeneration===speechGeneration){
     finishSpeech(myGeneration);
     return;
    }
   }catch(nativeError){
-   console.error('Erro na voz alternativa:',nativeError);
+   console.error('Voz alternativa:',nativeError);
   }
 
   if(myGeneration!==speechGeneration)return;
+
   finishSpeech(myGeneration);
   messageEl.textContent='SALVE!: '+text+'\n\nNão consegui reproduzir o áudio. A conversa por texto continua funcionando.';
-  setStatus('Voz indisponível. Verifique a conexão e as configurações de áudio.');
+  setStatus('Voz indisponível.');
  }
 }
 
 function finishSpeech(generation){
  if(generation!==speechGeneration)return;
+
  speaking=false;
  processing=false;
  mouthLevel=0;
  releaseAudio();
+
  if(listening){
   setStatus('Estou ouvindo você...','ouvindo');
   scheduleRecognition(500);
  }else{
   setStatus('Estou aqui com você.');
  }
+
  updateControls();
 }
 
@@ -624,18 +859,32 @@ function scheduleRecognition(delay=700){
  }
 }
 
+/* CONVERSA ONLINE E OFFLINE */
+
 async function conversar(text){
  const clean=String(text||'').trim();
+
  if(!clean||processing||speaking||!usuario)return;
 
  processing=true;
- setStatus('Estou pensando...','pensando');
+ setStatus(navigator.onLine?'Estou pensando...':'Modo offline ativo...','pensando');
  messageEl.textContent='Você: '+clean;
  updateControls();
 
  conversation.push({role:'user',content:clean});
  conversation=conversation.slice(-20);
  salvarMensagem('user',clean);
+
+ if(!navigator.onLine){
+  const reply=respostaOffline(clean);
+  conversation.push({role:'assistant',content:reply});
+  conversation=conversation.slice(-20);
+  salvarMensagem('assistant',reply);
+  processing=false;
+  updateControls();
+  await speak(reply);
+  return;
+ }
 
  try{
   const response=await fetchWithTimeout(
@@ -649,10 +898,11 @@ async function conversar(text){
   );
 
   let data={};
+
   try{
    data=await response.json();
   }catch{
-   throw new Error('O servidor respondeu em um formato inesperado. Verifique a API de conversa.');
+   throw new Error('O servidor respondeu em formato inesperado.');
   }
 
   if(!response.ok||data.success===false){
@@ -672,30 +922,46 @@ async function conversar(text){
 
  }catch(error){
   console.error('Erro na conversa:',error);
+
+  if(!navigator.onLine){
+   const reply=respostaOffline(clean);
+   conversation.push({role:'assistant',content:reply});
+   conversation=conversation.slice(-20);
+   salvarMensagem('assistant',reply);
+   processing=false;
+   updateControls();
+   await speak(reply);
+   return;
+  }
+
   processing=false;
   speaking=false;
   mouthLevel=0;
   messageEl.textContent='Não consegui responder: '+error.message;
   setStatus('Não consegui concluir a resposta.');
   updateControls();
+
   if(listening)scheduleRecognition(1000);
  }
 }
 
 /* ENVIO POR TEXTO */
+
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();
+
  const text=chatInput.value.trim();
  if(!text||processing||speaking||!usuario)return;
 
- /* A preparação acontece diretamente no toque/clique do usuário. */
  await unlockAudio();
  chatInput.value='';
  updateControls();
+
  await conversar(text);
 });
 
 chatInput.addEventListener('input',updateControls);
+
 chatInput.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   chatInput.value='';
@@ -703,9 +969,11 @@ chatInput.addEventListener('keydown',e=>{
  }
 });
 
-/* MICROFONE: ativação por SALVE! ou Gaaiz */
+/* MICROFONE */
+
 function startRecognition(){
  if(!SpeechRecognition||!listening||speaking||processing||!usuario)return;
+
  stopRecognition();
 
  const rec=new SpeechRecognition();
@@ -724,6 +992,7 @@ function startRecognition(){
 
  rec.onresult=async event=>{
   if(processing||speaking||!listening)return;
+
   const result=event.results[event.results.length-1];
   if(!result||!result[0])return;
 
@@ -732,8 +1001,8 @@ function startRecognition(){
 
   const lower=original.toLocaleLowerCase('pt-BR');
   const wakePattern=/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/i;
-  const match=lower.match(wakePattern);
-  if(!match)return;
+
+  if(!wakePattern.test(lower))return;
 
   const commandText=original
    .replace(/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/ig,' ')
@@ -741,15 +1010,18 @@ function startRecognition(){
    .trim();
 
   stopRecognition();
+
   if(!commandText){
    await speak('Opa! Estou aqui. Pode falar!');
    return;
   }
+
   await conversar(commandText);
  };
 
  rec.onerror=event=>{
   console.warn('Reconhecimento:',event.error);
+
   if(event.error==='not-allowed'||event.error==='service-not-allowed'){
    listening=false;
    clearTimeout(restartTimer);
@@ -774,22 +1046,26 @@ function startRecognition(){
 
 micButton.onclick=async()=>{
  if(!SpeechRecognition){
-  setStatus('Reconhecimento de voz indisponível neste navegador. Use o campo de texto.');
+  setStatus('Reconhecimento de voz indisponível. Use o campo de texto.');
   return;
  }
+
  if(listening){
   listening=false;
   clearTimeout(restartTimer);
   stopRecognition();
   speechGeneration++;
   releaseAudio();
+
   if('speechSynthesis' in window)speechSynthesis.cancel();
+
   speaking=false;
   processing=false;
   mouthLevel=0;
   micButton.textContent='ATIVAR MICROFONE';
   setStatus('Microfone desligado.');
   updateControls();
+
  }else{
   await unlockAudio();
   listening=true;
@@ -800,7 +1076,9 @@ micButton.onclick=async()=>{
 
 testButton.onclick=async()=>{
  if(processing||speaking)return;
+
  await unlockAudio();
+
  await speak('Olá! Eu sou a SALVE, sua assistente do Meu Corre. Sou uma inteligência artificial e estou pronta para conversar e ajudar no que precisar.');
 };
 
@@ -808,8 +1086,12 @@ window.addEventListener('beforeunload',()=>{
  clearTimeout(restartTimer);
  stopRecognition();
  releaseAudio();
+
  if('speechSynthesis' in window)speechSynthesis.cancel();
- if(audioContext&&audioContext.state!=='closed')audioContext.close();
+
+ if(audioContext&&audioContext.state!=='closed'){
+  audioContext.close();
+ }
 });
 </script>
 </body>
