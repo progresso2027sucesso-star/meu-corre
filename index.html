@@ -15,6 +15,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #account{display:flex;align-items:center;gap:8px;font-size:11px;color:#d8bc79}
 .stage{flex:1;min-height:180px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #avatar{position:absolute;inset:0;width:100%;height:100%}
+#avatar canvas{display:block;width:100%;height:100%}
 .identity{position:absolute;bottom:9%;z-index:2;text-align:center;pointer-events:none}
 .identity h1{color:#edc76c;font-size:30px;letter-spacing:7px;text-shadow:0 0 20px #d9a83d66}
 .status{margin-top:10px;color:#b6a47d;font-size:13px}
@@ -81,11 +82,8 @@ import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuth
 import {getFirestore,doc,setDoc,addDoc,collection,serverTimestamp,query,orderBy,limit,getDocs} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-/* ENDEREÇO REAL DO SERVIÇO RENDER */
+/* ENDEREÇO DO SERVIÇO RENDER */
 const API_BASE = 'https://meu-corre-salve.onrender.com';
-
-/* O Render gratuito pode levar mais de 50 segundos para acordar.
-   O limite maior evita deixar a interface presa durante a inicialização. */
 const CHAT_TIMEOUT = 120000;
 const VOICE_TIMEOUT = 120000;
 
@@ -108,6 +106,8 @@ let recognition=null,listening=false,speaking=false,processing=false;
 let restartTimer=null,currentAudio=null,audioURL=null;
 let speechGeneration=0;
 let estado='idle',blink=0,mouthLevel=0;
+let voicesLoaded=false;
+let audioContext=null,audioUnlocked=false;
 
 const $=id=>document.getElementById(id);
 const authScreen=$('auth'),authForm=$('authForm'),authError=$('authError');
@@ -120,7 +120,6 @@ function apiUrl(path){
  return API_BASE.replace(/\/+$/,'')+path;
 }
 
-/* Toda chamada à API tem limite de tempo e pode ser cancelada. */
 async function fetchWithTimeout(url,options={},timeout=CHAT_TIMEOUT){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeout);
@@ -148,6 +147,37 @@ function updateControls(){
  chatInput.disabled=!usuario;
  micButton.disabled=!usuario||(!SpeechRecognition&&!listening);
  testButton.disabled=!usuario||busy;
+}
+
+/* PREPARA o áudio no gesto do usuário para reduzir bloqueios do Chrome. */
+async function unlockAudio(){
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(AudioContextClass){
+   if(!audioContext)audioContext=new AudioContextClass();
+   if(audioContext.state==='suspended')await audioContext.resume();
+   audioUnlocked=audioContext.state==='running';
+  }
+ }catch(error){
+  console.warn('Não foi possível preparar o áudio:',error);
+ }
+ try{
+  if('speechSynthesis' in window){
+   speechSynthesis.getVoices();
+   speechSynthesis.cancel();
+  }
+ }catch(error){
+  console.warn('Preparação da voz nativa:',error);
+ }
+}
+function carregarVozes(){
+ if(!('speechSynthesis' in window))return;
+ const voices=speechSynthesis.getVoices();
+ voicesLoaded=voices.length>0;
+}
+if('speechSynthesis' in window){
+ carregarVozes();
+ speechSynthesis.onvoiceschanged=carregarVozes;
 }
 
 /* AUTENTICAÇÃO */
@@ -425,7 +455,8 @@ function releaseAudio(){
   currentAudio.onended=null;
   currentAudio.onerror=null;
   currentAudio.pause();
-  currentAudio.src='';
+  currentAudio.removeAttribute('src');
+  currentAudio.load();
   currentAudio=null;
  }
  if(audioURL){
@@ -439,11 +470,51 @@ function pararTudo(){
  stopRecognition();
  speechGeneration++;
  releaseAudio();
+ if('speechSynthesis' in window)speechSynthesis.cancel();
  speaking=false;
  processing=false;
  mouthLevel=0;
  setStatus('Microfone desligado.');
  updateControls();
+}
+
+function falarComVozNativa(text,generation){
+ return new Promise((resolve,reject)=>{
+  if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
+   reject(new Error('A voz nativa não está disponível neste navegador.'));
+   return;
+  }
+
+  speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang='pt-BR';
+  utterance.rate=.95;
+  utterance.pitch=1;
+  utterance.volume=1;
+
+  const voices=speechSynthesis.getVoices();
+  const voice=voices.find(v=>v.lang.toLowerCase()==='pt-br')
+    ||voices.find(v=>v.lang.toLowerCase().startsWith('pt'));
+  if(voice)utterance.voice=voice;
+
+  utterance.onstart=()=>{
+   if(generation!==speechGeneration)return;
+   setStatus('SALVE! está falando...','falando');
+  };
+  utterance.onend=()=>{
+   if(generation===speechGeneration)resolve();
+   else resolve();
+  };
+  utterance.onerror=(event)=>{
+   reject(new Error('A voz nativa falhou: '+(event.error||'erro desconhecido')));
+  };
+
+  try{
+   speechSynthesis.speak(utterance);
+  }catch(error){
+   reject(error);
+  }
+ });
 }
 
 async function speak(text){
@@ -454,9 +525,9 @@ async function speak(text){
  clearTimeout(restartTimer);
  stopRecognition();
  releaseAudio();
- setStatus('SALVE! está falando...','falando');
+ setStatus('SALVE! está preparando a voz...','falando');
  messageEl.textContent='SALVE!: '+text;
- mouthLevel=.6;
+ mouthLevel=.35;
  updateControls();
 
  try{
@@ -476,17 +547,19 @@ async function speak(text){
     const data=await response.json();
     detail=data.error||detail;
    }catch{}
-   throw new Error(detail);
+   throw new Error(detail+' (HTTP '+response.status+')');
   }
 
   const blob=await response.blob();
-  if(!blob.type.includes('audio')){
-   throw new Error('O servidor não retornou um áudio válido.');
+  if(!blob.size||!blob.type.includes('audio')){
+   throw new Error('O servidor não retornou um arquivo de áudio válido.');
   }
   if(myGeneration!==speechGeneration)return;
 
   audioURL=URL.createObjectURL(blob);
-  currentAudio=new Audio(audioURL);
+  currentAudio=new Audio();
+  currentAudio.preload='auto';
+  currentAudio.src=audioURL;
   currentAudio.volume=1;
 
   currentAudio.ontimeupdate=()=>{
@@ -495,19 +568,37 @@ async function speak(text){
     mouthLevel=.15+Math.abs(Math.sin(p*35))*.65;
    }
   };
-  currentAudio.onended=()=>finishSpeech(myGeneration);
-  currentAudio.onerror=()=>{
-   finishSpeech(myGeneration);
-   messageEl.textContent='SALVE!: '+text+' (não consegui reproduzir o áudio).';
-  };
+
   await currentAudio.play();
+
+  await new Promise((resolve,reject)=>{
+   currentAudio.onended=resolve;
+   currentAudio.onerror=()=>reject(new Error('O Chrome não conseguiu decodificar ou reproduzir o MP3.'));
+  });
+
+  if(myGeneration===speechGeneration)finishSpeech(myGeneration);
+  return;
 
  }catch(error){
   if(myGeneration!==speechGeneration)return;
-  console.error('Erro na voz:',error);
+  console.error('Erro na voz neural:',error);
+  releaseAudio();
+
+  try{
+   setStatus('Tentando voz alternativa do celular...','falando');
+   await falarComVozNativa(text,myGeneration);
+   if(myGeneration===speechGeneration){
+    finishSpeech(myGeneration);
+    return;
+   }
+  }catch(nativeError){
+   console.error('Erro na voz alternativa:',nativeError);
+  }
+
+  if(myGeneration!==speechGeneration)return;
   finishSpeech(myGeneration);
-  messageEl.textContent='SALVE!: '+text+'\n\nNão consegui reproduzir a voz agora. Você ainda pode continuar conversando por texto.';
-  setStatus('Resposta pronta; voz indisponível no momento.');
+  messageEl.textContent='SALVE!: '+text+'\n\nNão consegui reproduzir o áudio. A conversa por texto continua funcionando.';
+  setStatus('Voz indisponível. Verifique a conexão e as configurações de áudio.');
  }
 }
 
@@ -544,8 +635,6 @@ async function conversar(text){
 
  conversation.push({role:'user',content:clean});
  conversation=conversation.slice(-20);
-
- /* Salvar histórico não deve impedir a conversa com a IA. */
  salvarMensagem('user',clean);
 
  try{
@@ -566,8 +655,6 @@ async function conversar(text){
    throw new Error('O servidor respondeu em um formato inesperado. Verifique a API de conversa.');
   }
 
-  /* Aceita APIs que retornam {reply: "..."} ou {success: true, reply: "..."}.
-     Só considera falha explícita quando success vier como false. */
   if(!response.ok||data.success===false){
    throw new Error(data.error||`Falha na conversa (${response.status}).`);
   }
@@ -600,11 +687,15 @@ $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const text=chatInput.value.trim();
  if(!text||processing||speaking||!usuario)return;
+
+ /* A preparação acontece diretamente no toque/clique do usuário. */
+ await unlockAudio();
  chatInput.value='';
  updateControls();
  await conversar(text);
 });
 
+chatInput.addEventListener('input',updateControls);
 chatInput.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   chatInput.value='';
@@ -681,7 +772,7 @@ function startRecognition(){
  }
 }
 
-micButton.onclick=()=>{
+micButton.onclick=async()=>{
  if(!SpeechRecognition){
   setStatus('Reconhecimento de voz indisponível neste navegador. Use o campo de texto.');
   return;
@@ -692,6 +783,7 @@ micButton.onclick=()=>{
   stopRecognition();
   speechGeneration++;
   releaseAudio();
+  if('speechSynthesis' in window)speechSynthesis.cancel();
   speaking=false;
   processing=false;
   mouthLevel=0;
@@ -699,6 +791,7 @@ micButton.onclick=()=>{
   setStatus('Microfone desligado.');
   updateControls();
  }else{
+  await unlockAudio();
   listening=true;
   micButton.textContent='DESLIGAR MICROFONE';
   startRecognition();
@@ -707,6 +800,7 @@ micButton.onclick=()=>{
 
 testButton.onclick=async()=>{
  if(processing||speaking)return;
+ await unlockAudio();
  await speak('Olá! Eu sou a SALVE, sua assistente do Meu Corre. Sou uma inteligência artificial e estou pronta para conversar e ajudar no que precisar.');
 };
 
@@ -714,6 +808,8 @@ window.addEventListener('beforeunload',()=>{
  clearTimeout(restartTimer);
  stopRecognition();
  releaseAudio();
+ if('speechSynthesis' in window)speechSynthesis.cancel();
+ if(audioContext&&audioContext.state!=='closed')audioContext.close();
 });
 </script>
 </body>
