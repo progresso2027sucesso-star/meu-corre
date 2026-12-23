@@ -535,6 +535,24 @@ app.get("/assets/salve.webp", (req, res) => {
   );
 });
 
+
+// Serve somente o modelo 3D público da assistente SALVE! (GLB).
+app.get("/assets/salve.glb", (req, res) => {
+  res.set({
+    "Content-Type": "model/gltf-binary",
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff"
+  });
+  res.sendFile(
+    path.join(__dirname, "assets", "salve.glb"),
+    error => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ success: false, error: "Modelo não encontrado." });
+      }
+    }
+  );
+});
+
 // =====================================
 // ROTA NÃO ENCONTRADA
 // =====================================
