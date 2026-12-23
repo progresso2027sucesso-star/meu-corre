@@ -107,6 +107,21 @@ footer{display:none}
 .ouvir-status.desligado{color:#a99c80}
 #toqueAnel{position:absolute;z-index:6;width:26px;height:26px;border-radius:50%;border:3px solid #ffd66e;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
 #toqueAnel.tocou{animation:toqueRipple .75s ease-out}
+/* LIVE: selo AO VIVO, legendas e corações dourados */
+#liveBadge{position:absolute;top:14px;left:14px;z-index:8;display:none;align-items:center;gap:7px;background:rgba(10,7,3,.78);border:1px solid rgba(233,189,89,.55);border-radius:999px;padding:6px 12px;font-size:11px;font-weight:900;letter-spacing:.14em;color:#ffe9ae}
+#liveBadge.ativo{display:flex}
+#liveBadge .ponto{width:9px;height:9px;border-radius:50%;background:#e9bd59;box-shadow:0 0 10px #e9bd59;animation:livePulso 1.4s ease-in-out infinite}
+@keyframes livePulso{50%{opacity:.35;transform:scale(.8)}}
+#liveTempo{font-variant-numeric:tabular-nums;letter-spacing:.05em;color:#f4d98c}
+#legendaLive{position:absolute;left:50%;transform:translateX(-50%);bottom:252px;z-index:5;width:min(92%,480px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+.legenda{border-radius:14px;padding:7px 12px;font-size:13.5px;line-height:1.35;text-align:center;opacity:0;transition:opacity .3s;backdrop-filter:blur(6px)}
+.legenda.mostrar{opacity:1}
+#legendaVoce{background:rgba(8,6,3,.72);color:#fff7e8;border:1px solid rgba(255,247,232,.18)}
+#legendaSalve{background:rgba(58,38,4,.82);color:#ffeec2;border:1px solid rgba(233,189,89,.45);font-weight:700}
+.legenda b{color:#f4d98c}
+.coracao{position:absolute;bottom:210px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
+@keyframes sobeCoracao{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(10deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){#liveBadge .ponto,.coracao{animation:none}}
 @keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
 </head>
@@ -137,18 +152,20 @@ footer{display:none}
  <div id="avatar" aria-hidden="true"></div>
  <div class="funcao-grande" id="funcaoGrande" aria-live="polite"><span class="nome" id="funcaoNome"></span><div class="executando" id="funcaoEstado">Executando…</div></div>
  <div id="toqueAnel" aria-hidden="true"></div>
+ <div id="liveBadge" aria-live="off"><span class="ponto"></span>AO VIVO<span id="liveTempo">00:00</span></div>
  <div class="identity"><h1>SALVE!</h1><div class="status sr-only" id="status">Estou aqui com você.</div></div>
 </main>
-<div class="message" id="message" aria-live="polite"></div>
+<div class="message hidden" id="message" aria-live="polite"></div>
+<div id="legendaLive" aria-live="polite"><div class="legenda" id="legendaVoce"></div><div class="legenda" id="legendaSalve"></div></div>
 <div class="mic-zone">
  <div class="mic-wrap" id="micWrap">
   <span class="onda"></span><span class="onda"></span><span class="onda"></span>
-  <button id="mic" type="button" disabled aria-label="Microfone: fale SALVE para comandar">
+  <button id="mic" type="button" disabled aria-label="Microfone da live: toque para ligar ou desligar">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
    <span class="mic-label sr-only" id="micLabel">Microfone</span>
   </button>
  </div>
- <div class="ouvir-status" id="ouvirStatus">Ouvindo… fala “SALVE”</div>
+ <div class="ouvir-status" id="ouvirStatus">Ao vivo com você — pode falar direto</div>
  
 </div>
 <form class="chat-form escondido" id="chatForm">
@@ -255,30 +272,34 @@ function respostaOffline(texto){
  const valor=m?Number(m[1].replace(',','.')):NaN;
 
  if(/^(oi|olá|ola|e aí|eai|bom dia|boa tarde|boa noite|salve!?|opa|tudo bem\??)$/.test(frase)){
-  return 'Salve! 💛 Tudo certo por aqui! Estou no modo gratuito e pronta para ajudar com seu corre. Quer registrar um ganho, uma despesa ou consultar seu saldo?';
+  return 'Salve, MC Vilão! Tô ao vivo com você. Fala direto comigo: ganho, despesa ou saldo?';
  }
  if(/^(ajuda|ajuda offline|comandos|o que você faz|o que voce faz)$/.test(frase)){
-  return 'Posso registrar seus ganhos e despesas, consultar seu saldo e mostrar um resumo. Exemplos: “registrar ganho 80”, “registrar despesa 15 almoço” ou “consultar saldo”.';
+  return 'Na live eu registro ganho e despesa e mostro seu saldo. Fala tipo: ganhei 80, gastei 15 no almoço, ou meu saldo.';
  }
  if(/(consultar|ver|meu|qual|quanto|mostrar).*(saldo|ganho|gasto|despesa|resumo)|^(saldo|resumo|extrato)$/.test(frase)){
   const ganhos=v.ganhos.reduce((s,x)=>s+Number(x.valor||0),0);
   const despesas=v.despesas.reduce((s,x)=>s+Number(x.valor||0),0);
-  return 'Seu resumo registrado neste aparelho: ganhos '+moeda(ganhos)+', despesas '+moeda(despesas)+', saldo '+moeda(ganhos-despesas)+'.';
+  return 'Progresso, ganhos '+moeda(ganhos)+', despesas '+moeda(despesas)+'. Seu saldo é '+moeda(ganhos-despesas)+'.';
  }
  if(/(ganho|ganhei|recebi|faturei|registrar ganho|anotar ganho)/.test(frase)){
   if(!Number.isFinite(valor)||valor<=0)return 'Qual foi o valor do ganho? Exemplo: registrar ganho 80.';
   registrarFinanceiro('ganhos',valor,'Ganho');
   sincronizarPendentes();
-  return 'Boa! Registrei '+moeda(valor)+' de ganho. 💛';
+  return 'Boa, MC Vilão! Ganho de '+moeda(valor)+' registrado. 💛';
  }
  if(/(despesa|gastei|gasto|paguei|abasteci|comprei|registrar despesa|anotar despesa)/.test(frase)){
   if(!Number.isFinite(valor)||valor<=0)return 'Qual foi o valor da despesa? Exemplo: registrar despesa 15 almoço.';
   const descricao=frase.replace(/.*?(?:despesa|gastei|gasto|paguei|abasteci|comprei)\s*/,'').replace(/r?\$?\s*\d+(?:[.,]\d{1,2})?/g,' ').replace(/\s+/g,' ').trim();
   registrarFinanceiro('despesas',valor,descricao||'Despesa');
   sincronizarPendentes();
-  return 'Anotei '+moeda(valor)+' de despesa'+(descricao?' com descrição “'+descricao+'”':'')+'. 💛';
+  return 'Anotado, Progresso: '+moeda(valor)+' de despesa'+(descricao?' ('+descricao+')':'')+'.';
  }
- return 'Estou no modo gratuito. Consigo registrar ganhos e despesas e consultar seu saldo. Diga “ajuda” para ver exemplos de comandos.';
+ if(/(como voce ta|como você tá|tudo bem|como esta|como está)/.test(frase))return 'Tô ótima, MC Vilão, ao vivo com você e de olho no corre. E você, como tá na pista?';
+ if(/(obrigado|valeu|brigado)/.test(frase))return 'Tamo junto, Progresso. 💛 Precisando, é só falar.';
+ if(/(quem e voce|quem é você|seu nome)/.test(frase))return 'Sou a SALVE!, sua assistente do corre. Tô aqui ao vivo pra organizar tudo com você.';
+ if(/(tchau|fui|vou descansar|boa noite)/.test(frase))return 'Vai descansar, MC Vilão. Eu fico aqui; quando voltar, é só ligar o microfone que a live continua.';
+ return 'Tô aqui na live, MC Vilão. Posso anotar ganho, despesa e mostrar saldo. Fala aí o que você precisa.';
 }
 
 async function sincronizarPendentes(){
@@ -370,6 +391,7 @@ function detectarFuncao(texto){
  return melhor;
 }
 function atualizarIndicadorVoz(){
+ if(typeof atualizarLive==='function')atualizarLive();
  const ligado=listening&&recAtivo&&!speaking;
  const pausado=listening&&!recAtivo&&!speaking;
  micWrap.classList.toggle('ouvindo',ligado);
@@ -379,8 +401,8 @@ function atualizarIndicadorVoz(){
  ouvirStatus.classList.toggle('desligado',!listening&&!speaking);
  micButton.setAttribute('aria-pressed',listening?'true':'false');
  if(!SpeechRecognition){ouvirStatus.textContent='Sem voz aqui — toca no ⌨ pra digitar.';$('chatForm').classList.remove('escondido');return;}
- if(speaking)ouvirStatus.textContent='Falando…';
- else if(ligado)ouvirStatus.textContent='Ouvindo… fala “SALVE”';
+ if(speaking)ouvirStatus.textContent='Falando com você… pode me interromper';
+ else if(ligado)ouvirStatus.textContent='Ao vivo com você — pode falar direto';
  else if(pausado)ouvirStatus.textContent='Pausado… reconectando a escuta';
  else ouvirStatus.textContent='Desligado — toque pra ligar';
 }
@@ -388,9 +410,53 @@ function atualizarIndicadorVoz(){
 
 let mensagemTimer=null;
 function mostrarMensagem(texto){
- messageEl.textContent=texto;messageEl.classList.add('mostrar');
+ messageEl.textContent=texto;
+ if(typeof legenda==='function')legenda('salve',texto);
  clearTimeout(mensagemTimer);
  mensagemTimer=setTimeout(()=>messageEl.classList.remove('mostrar'),6000);
+}
+/* LIVE: legendas, selo AO VIVO com tempo, corações dourados */
+let liveInicio=0,liveTimer=null,textoFalando='';
+function legenda(quem,texto){
+ const el=$(quem==='voce'?'legendaVoce':'legendaSalve');
+ if(!el)return;
+ el.innerHTML='<b>'+(quem==='voce'?'Você':'SALVE!')+':</b> ';
+ el.appendChild(document.createTextNode(texto));
+ el.classList.add('mostrar');
+}
+function atualizarLive(){
+ const badge=$('liveBadge'),tempo=$('liveTempo');
+ const ativo=listening&&recAtivo;
+ if(ativo&&!liveInicio){liveInicio=Date.now();
+  clearInterval(liveTimer);
+  liveTimer=setInterval(()=>{if(!liveInicio)return;
+   const seg=Math.floor((Date.now()-liveInicio)/1000);
+   tempo.textContent=String(Math.floor(seg/60)).padStart(2,'0')+':'+String(seg%60).padStart(2,'0');},1000);}
+ if(!listening){liveInicio=0;clearInterval(liveTimer);tempo.textContent='00:00';}
+ badge.classList.toggle('ativo',ativo);
+}
+function soltarCoracoes(n=7){
+ for(let i=0;i<n;i++){
+  const c=document.createElement('span');c.className='coracao';c.textContent='♥';
+  c.style.right=(14+Math.random()*70)+'px';
+  c.style.fontSize=(16+Math.random()*18)+'px';
+  c.style.animationDelay=(i*0.13)+'s';
+  appEl.appendChild(c);setTimeout(()=>c.remove(),3400);
+ }
+}
+function ehEcoDaPropriaVoz(transcrito){
+ if(!textoFalando)return false;
+ const palavras=normalizarTexto(transcrito).replace(/[^a-z0-9 ]+/g,' ').split(' ').filter(w=>w.length>2);
+ if(!palavras.length)return true;
+ const dela=' '+normalizarTexto(textoFalando).replace(/[^a-z0-9 ]+/g,' ')+' ';
+ const repetidas=palavras.filter(w=>dela.includes(' '+w+' ')).length;
+ return repetidas/palavras.length>=.7;
+}
+function interromperFala(){
+ speechGeneration++;
+ if('speechSynthesis'in window)speechSynthesis.cancel();
+ speaking=false;processing=false;mouthLevel=0;textoFalando='';
+ setStatus('Pode falar, MC Vilão. Tô ouvindo.','ouvindo');updateControls();
 }
 $('toggleTexto').onclick=()=>{
  const form=$('chatForm');form.classList.toggle('escondido');
@@ -452,11 +518,11 @@ onAuthStateChanged(auth,async user=>{
    await carregarHistorico();atualizarEstadoConexao();
    setStatus('Modo gratuito ativo. Estou aqui com você.');
    iniciarEscutaContinua();
-   mostrarMensagem('Salve! 💛 Fala um comando que eu organizo seu corre.');
+   mostrarMensagem('Salve, MC Vilão! 💛 Tô ao vivo com você. Pode falar direto, sem chamar SALVE toda vez.');
   }catch(error){
    console.error('Histórico:',error);
    setStatus('Modo gratuito ativo.');
-   mostrarMensagem('Estou pronta. Fala “SALVE” e o comando.');
+   mostrarMensagem('Tô ao vivo com você, MC Vilão. Pode falar direto.');
   }
  }else{
   pararTudo();conversation=[];
@@ -632,7 +698,7 @@ function criarSalve3D(container,getEstado){
    }
    if(cabeca&&!olharMao){
     cabeca.rotateZ(ouvindo?.07:(desligado?.03:Math.sin(t*.7)*.012));
-    cabeca.rotateX(desligado?.1:(ouvindo?-.02:Math.sin(t*.9)*.008));
+    cabeca.rotateX(desligado?.1:(ouvindo?-.02+Math.sin(t*2.3)*.028:Math.sin(t*.9)*.008)); /* acena ouvindo, olhando pra ele */
    }
    if(modelo)modelo.rotation.y=0;
    /* rosto: pisca, boca falando, sorriso */
@@ -642,8 +708,8 @@ function criarSalve3D(container,getEstado){
    setMorph('AK_09_EyeBlinkLeft',desligado?.55:pisca);
    setMorph('AK_10_EyeBlinkRight',desligado?.55:pisca);
    setMorph('AK_25_JawOpen',falando?.12+Math.abs(Math.sin(t*9.5))*.3:0);
-   setMorph('AK_44_MouthSmileLeft',ouvindo||falando?.45:.25);
-   setMorph('AK_45_MouthSmileRight',ouvindo||falando?.45:.25);
+   setMorph('AK_44_MouthSmileLeft',ouvindo?.6:(falando?.45:.25));
+   setMorph('AK_45_MouthSmileRight',ouvindo?.6:(falando?.45:.25));
    setMorph('AK_03_BrowInnerUp',ouvindo?.5:0);
   }
 
@@ -716,7 +782,8 @@ function falarComVozNativa(text,generation){
 async function speak(text){
  if(!text||!text.trim())return;
  const myGeneration=++speechGeneration;
- speaking=true;processing=true;clearTimeout(restartTimer);stopRecognition();
+ speaking=true;processing=true;textoFalando=text;clearTimeout(restartTimer);
+ if(listening&&!recAtivo)scheduleRecognition(200); /* escuta segue ligada: ele pode interromper */
  setStatus('SALVE! está preparando a voz...','falando');mostrarMensagem(text);
  mouthLevel=.35;updateControls();
  try{
@@ -732,26 +799,30 @@ async function speak(text){
 }
 function finishSpeech(generation){
  if(generation!==speechGeneration)return;
- speaking=false;processing=false;mouthLevel=0;
- if(listening){setStatus('Estou ouvindo você...','ouvindo');scheduleRecognition(500);}
+ speaking=false;processing=false;mouthLevel=0;textoFalando='';
+ if(listening){setStatus('Ao vivo com você. Pode falar.','ouvindo');scheduleRecognition(150);}
  else setStatus('Estou aqui com você.');
  updateControls();
 }
-function scheduleRecognition(delay=700){
+function scheduleRecognition(delay=300){
  clearTimeout(restartTimer);
- if(listening&&!speaking&&!processing)restartTimer=setTimeout(startRecognition,delay);
+ if(listening)restartTimer=setTimeout(startRecognition,delay);
 }
 
 async function conversar(text){
  const clean=String(text||'').trim();
- if(!clean||processing||speaking||!usuario)return;
+ if(!clean||!usuario)return;
+ if(speaking)interromperFala();
+ if(processing)return;
+ legenda('voce',clean);
  const funcaoDetectada=detectarFuncao(clean);
  processing=true;setStatus('Preparando uma resposta gratuita...','pensando');
- mostrarMensagem('Você: '+clean);updateControls();
+ updateControls();
  conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
  await salvarMensagem('user',clean);
  let reply=respostaOffline(clean);
- if(funcaoDetectada&&reply.startsWith('Estou no modo gratuito'))reply='Beleza! '+funcaoDetectada.nome+'. '+funcaoDetectada.desc;
+ if(funcaoDetectada&&reply.startsWith('Tô aqui na live'))reply='Beleza, MC Vilão! '+funcaoDetectada.nome+'. '+funcaoDetectada.desc;
+ if(funcaoDetectada||/registrad|anotad|saldo é/i.test(reply))soltarCoracoes();
  conversation.push({role:'assistant',content:reply});conversation=conversation.slice(-20);
  await salvarMensagem('assistant',reply);
  processing=false;updateControls();
@@ -760,48 +831,58 @@ async function conversar(text){
 
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const text=chatInput.value.trim();
- if(!text||processing||speaking||!usuario)return;
+ if(!text||processing||!usuario)return;
  await unlockAudio();chatInput.value='';updateControls();await conversar(text);
 });
 chatInput.addEventListener('input',updateControls);
 chatInput.addEventListener('keydown',e=>{if(e.key==='Escape'){chatInput.value='';updateControls();}});
 
-let aguardandoComandoAte=0,escutaDesligadaManual=false;
+let escutaDesligadaManual=false;
 function iniciarEscutaContinua(){
  if(!SpeechRecognition||!usuario)return;
  listening=true;atualizarIndicadorVoz();startRecognition();
 }
+/* LIVE: ligou o microfone uma vez, a conversa fica aberta.
+   "SALVE" só acorda no início; depois ela responde direto, sem chamar toda vez.
+   Se ele falar enquanto ela fala, ela para e ouve (interrupção). */
 function startRecognition(){
- if(!SpeechRecognition||!listening||speaking||processing||!usuario)return;
+ if(!SpeechRecognition||!listening||!usuario||recAtivo)return;
  stopRecognition();const rec=new SpeechRecognition();recognition=rec;
  rec.lang='pt-BR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
- rec.onstart=()=>{recAtivo=true;atualizarIndicadorVoz();if(listening&&!speaking){setStatus('Estou ouvindo você. Fala “SALVE, …”.','ouvindo');}};
+ rec.onstart=()=>{recAtivo=true;atualizarIndicadorVoz();
+  if(listening&&!speaking)setStatus('Ao vivo com você. Pode falar direto.','ouvindo');};
  rec.onresult=async event=>{
-  if(processing||speaking||!listening)return;
+  if(!listening)return;
   let parcial='',final='';
   for(let i=event.resultIndex;i<event.results.length;i++){
    const trecho=event.results[i][0]?.transcript||'';
    if(event.results[i].isFinal)final+=trecho;else parcial+=trecho;
   }
   const ouvido=(final||parcial).trim();
-  if(ouvido&&/(^|\s)salve(?=\s|$|[,!.?])/i.test(ouvido.toLocaleLowerCase('pt-BR'))){
-   ouvirStatus.textContent='Pode falar…';
-   micWrap.classList.add('ouvindo');
+  if(!ouvido)return;
+  const temWake=/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/i.test(ouvido.toLocaleLowerCase('pt-BR'));
+  /* interrupção: ele falou por cima dela (e não é eco da própria voz) */
+  if(speaking){
+   const palavras=ouvido.split(/\s+/).filter(Boolean).length;
+   if((temWake||palavras>=3)&&!ehEcoDaPropriaVoz(ouvido)){
+    interromperFala();
+    legenda('voce',ouvido);
+   }else return;
   }
-  const original=final.trim();if(!original)return;
-  const agora=Date.now();
-  const wakePattern=/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/i;
-  const temWake=wakePattern.test(original.toLocaleLowerCase('pt-BR'));
-  if(!temWake&&agora>aguardandoComandoAte)return; /* sem SALVE e fora da janela: ignora, mãos livres */
-  const commandText=original.replace(/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/ig,' ').replace(/[,.!?]/g,' ').trim();
-  stopRecognition();
-  if(!commandText){
-   aguardandoComandoAte=Date.now()+9000;
-   ouvirStatus.textContent='Pode falar…';
-   await speak('Opa! Estou aqui. Pode falar!');
+  if(parcial&&!final){ /* legenda ao vivo + ela reagindo enquanto ele fala */
+   legenda('voce',parcial.trim());
+   estado='ouvindo';micWrap.classList.add('ouvindo');
+   ouvirStatus.textContent='Tô ouvindo, MC Vilão…';
    return;
   }
-  aguardandoComandoAte=0;
+  const original=final.trim();if(!original)return;
+  const commandText=original.replace(/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/ig,' ').replace(/\s+/g,' ').trim();
+  if(!commandText){ /* só chamou SALVE: ela acorda e a conversa segue aberta */
+   legenda('voce',original);
+   await speak('Salve, MC Vilão! Tô ao vivo com você. Pode falar direto.');
+   return;
+  }
+  if(commandText.length<2)return; /* ruído curto, ignora */
   await conversar(commandText);
  };
  rec.onerror=event=>{
@@ -809,10 +890,11 @@ function startRecognition(){
   console.warn('Reconhecimento:',event.error);if(event.error==='network')rec._erroRede=true;
   if(event.error==='not-allowed'||event.error==='service-not-allowed'){
    listening=false;clearTimeout(restartTimer);
-   setStatus('Permita o acesso ao microfone uma vez.');atualizarIndicadorVoz();updateControls();
+   setStatus('Permita o acesso ao microfone uma vez pra entrar na live.');atualizarIndicadorVoz();updateControls();
   }
  };
- rec.onend=()=>{recAtivo=false;atualizarIndicadorVoz();if(recognition===rec)recognition=null;if(listening&&!speaking&&!processing)scheduleRecognition(rec._erroRede?4000:600);};
+ rec.onend=()=>{recAtivo=false;atualizarIndicadorVoz();if(recognition===rec)recognition=null;
+  if(listening)scheduleRecognition(rec._erroRede?4000:350);};
  try{rec.start();}catch(error){console.warn('Falha ao iniciar microfone:',error);scheduleRecognition(1200);}
 }
 /* Toque é só alternativa discreta: ativa/desativa a escuta contínua. O normal é só falar. */
