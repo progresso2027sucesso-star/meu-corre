@@ -553,6 +553,37 @@ app.get(["/assets/salve.glb", "/assets/salve-anims.glb"], (req, res) => {
   );
 });
 
+// Three.js servido pelo próprio app (sem depender de CDN externo).
+// Só estes arquivos públicos da biblioteca são expostos.
+const VENDOR_3D = new Set([
+  "three.module.min.js",
+  "GLTFLoader.js",
+  "BufferGeometryUtils.js",
+  "meshopt_decoder.module.js"
+]);
+app.get("/assets/vendor/:arquivo", (req, res) => {
+  const arquivo = path.basename(req.params.arquivo);
+  if (!VENDOR_3D.has(arquivo)) {
+    return res.status(404).json({ success: false, error: "Arquivo não encontrado." });
+  }
+  const aceitaGzip = /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+  res.set({
+    "Content-Type": "text/javascript; charset=utf-8",
+    "Cache-Control": "public, max-age=604800, immutable",
+    "X-Content-Type-Options": "nosniff",
+    "Vary": "Accept-Encoding"
+  });
+  if (aceitaGzip) res.set("Content-Encoding", "gzip");
+  res.sendFile(
+    path.join(__dirname, "assets", "vendor", arquivo + (aceitaGzip ? ".gz" : "")),
+    error => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ success: false, error: "Arquivo não encontrado." });
+      }
+    }
+  );
+});
+
 // =====================================
 // ROTA NÃO ENCONTRADA
 // =====================================

@@ -122,6 +122,11 @@ footer{display:none}
 .coracao{position:absolute;bottom:210px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
 @keyframes sobeCoracao{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(10deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){#liveBadge .ponto,.coracao{animation:none}}
+#carregando3d{position:absolute;left:50%;transform:translateX(-50%);bottom:238px;z-index:7;width:min(84%,340px);background:rgba(10,7,3,.85);border:1px solid rgba(233,189,89,.55);border-radius:16px;padding:12px 16px;text-align:center;color:#ffeec2;font-size:13px;font-weight:700}
+#carregando3d .barra{height:8px;border-radius:99px;background:rgba(233,189,89,.22);margin-top:9px;overflow:hidden}
+#carregando3d .barra i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#c9973a,#ffd66e);transition:width .3s}
+#carregando3d.pronto{display:none}
+#avatar canvas{position:relative;z-index:1}
 @keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
 </head>
@@ -150,6 +155,7 @@ footer{display:none}
 </header>
 <main class="stage" aria-label="SALVE, assistente administrativa do motoboy">
  <div id="avatar" aria-hidden="true"></div>
+ <div id="carregando3d" role="status">Carregando a SALVE! 3D… <span id="carga3dPct">0%</span><div class="barra"><i id="carga3dBarra"></i></div></div>
  <div class="funcao-grande" id="funcaoGrande" aria-live="polite"><span class="nome" id="funcaoNome"></span><div class="executando" id="funcaoEstado">Executando…</div></div>
  <div id="toqueAnel" aria-hidden="true"></div>
  <div id="liveBadge" aria-live="off"><span class="ponto"></span>AO VIVO<span id="liveTempo">00:00</span></div>
@@ -176,7 +182,8 @@ footer{display:none}
 <div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="preload" href="/assets/salve.glb?v=3" as="fetch" crossorigin>
+<script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
 import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
@@ -568,7 +575,7 @@ function criarSalve3D(container,getEstado){
  try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
  }catch(e){console.warn('WebGL indisponível:',e);container.classList.add('sem-webgl');return null;}
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35)); /* leve pro moto g(20) */
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.15;
@@ -582,7 +589,7 @@ function criarSalve3D(container,getEstado){
 
  scene.add(new THREE.HemisphereLight(0xffe9c4,0x1a1016,1.5));
  const key=new THREE.DirectionalLight(0xffe6b0,2.6);key.position.set(2.4,3.6,3.4);
- key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+ key.castShadow=true;key.shadow.mapSize.set(512,512);
  key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=3;key.shadow.camera.bottom=-1;
  key.shadow.bias=-.0004;scene.add(key);
  const fill=new THREE.PointLight(0xffb37a,14,10);fill.position.set(-2.4,1.4,2.6);scene.add(fill);
@@ -632,34 +639,60 @@ function criarSalve3D(container,getEstado){
  }
 
  const carregador=new GLTFLoader();carregador.setMeshoptDecoder(MeshoptDecoder);
- Promise.all([
-  carregador.loadAsync('/assets/salve.glb'),
-  carregador.loadAsync('/assets/salve-anims.glb')
- ]).then(([gltf,anims])=>{
-  modelo=gltf.scene;
-  modelo.traverse(o=>{
-   if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
-    if(o.morphTargetDictionary)morphs.push(o);}
-   if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
-    o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
+ const cargaEl=document.getElementById('carregando3d');
+ const cargaPct=document.getElementById('carga3dPct'),cargaBarra=document.getElementById('carga3dBarra');
+ function progresso3d(pct,texto){
+  if(!cargaEl)return;
+  const v=Math.max(0,Math.min(100,Math.round(pct)));
+  if(cargaPct)cargaPct.textContent=v+'%';
+  if(cargaBarra)cargaBarra.style.width=Math.max(4,v)+'%';
+  if(texto)cargaEl.firstChild.textContent=texto+' ';
+ }
+ function carregarModelo3D(tentativa=1){
+  let baixadoModelo=0,baixadoAnims=0;
+  const TOTAL=609084+138500; /* tamanhos reais, pra barra andar mesmo sem content-length */
+  const aoProgresso=qual=>e=>{
+   if(qual==='modelo')baixadoModelo=e.loaded;else baixadoAnims=e.loaded;
+   progresso3d((baixadoModelo+baixadoAnims)/TOTAL*100,'Carregando a SALVE! 3D…');
+  };
+  const sufixo=tentativa>1?('&tentativa='+tentativa):'';
+  Promise.all([
+   carregador.loadAsync('/assets/salve.glb?v=3'+sufixo,aoProgresso('modelo')),
+   carregador.loadAsync('/assets/salve-anims.glb?v=3'+sufixo,aoProgresso('anims'))
+  ]).then(([gltf,anims])=>{
+   progresso3d(100,'SALVE! 3D pronta');
+   modelo=gltf.scene;
+   modelo.traverse(o=>{
+    if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
+     if(o.morphTargetDictionary)morphs.push(o);}
+    if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
+     o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
+   });
+   modelo.position.y=-.04; /* modelo ja vem em metros, de frente pra camera */
+   scene.add(modelo);
+   cabeca=modelo.getObjectByName('Bip01 Head');
+   pescoco=modelo.getObjectByName('Bip01 Neck');
+   olhos=[modelo.getObjectByName('Bip01 LEye'),modelo.getObjectByName('Bip01 REye')].filter(Boolean);
+   maoDir=modelo.getObjectByName('Bip01 R Hand');
+   for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
+   mixer=new THREE.AnimationMixer(modelo);
+   for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
+   tocarAcao('Idle');
+   carregou=true;
+   container.classList.remove('sem-webgl'); /* troca da foto pro 3D animado */
+   if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),350);
+  }).catch(erro=>{
+   console.warn('Modelo 3D falhou (tentativa '+tentativa+'):',erro);
+   if(tentativa<4){
+    progresso3d(0,'Rede lenta — tentando de novo…');
+    setTimeout(()=>carregarModelo3D(tentativa+1),1500*tentativa);
+   }else{
+    progresso3d(0,'Não consegui carregar o 3D. Fecha e abre o app pra tentar de novo.');
+    container.classList.add('sem-webgl');
+   }
   });
-  modelo.position.y=-.04; /* modelo ja vem em metros, de frente pra camera */
-  scene.add(modelo);
-  cabeca=modelo.getObjectByName('Bip01 Head');
-  pescoco=modelo.getObjectByName('Bip01 Neck');
-  olhos=[modelo.getObjectByName('Bip01 LEye'),modelo.getObjectByName('Bip01 REye')].filter(Boolean);
-  maoDir=modelo.getObjectByName('Bip01 R Hand');
-  /* repouso = olhando pra tela/usuario; guardado pra travar o olhar */
-  for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
-  mixer=new THREE.AnimationMixer(modelo);
-  for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
-  tocarAcao('Idle');
-  carregou=true;
-  container.classList.remove('sem-webgl');
- }).catch(erro=>{
-  console.warn('Modelo 3D não carregou, fica a foto:',erro);
-  container.classList.add('sem-webgl');
- });
+ }
+ carregarModelo3D();
 
  const lerp=(a,b,t)=>a+(b-a)*t;
  function setMorph(nome,valor){
