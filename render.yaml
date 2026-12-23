@@ -1,4 +1,3 @@
-
 services:
   - type: web
     name: meu-corre-salve
@@ -12,5 +11,13 @@ services:
         sync: false
       - key: OPENAI_MODEL
         value: gpt-4o-mini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_LIVE_MODEL
+        value: gemini-live-1
+      - key: GEMINI_LIVE_VOICE
+        value: Aoede
+      - key: FIREBASE_PROJECT_ID
+        value: meu-corre-141630
       - key: CORS_ORIGIN
         sync: false

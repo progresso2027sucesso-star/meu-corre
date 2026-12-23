@@ -4,7 +4,9 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import crypto from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -109,6 +111,17 @@ const voiceLimiter = rateLimit({
   }
 });
 
+const geminiLiveLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Muitas sessões ao vivo. Aguarde um pouco."
+  }
+});
+
 app.use("/api", apiLimiter);
 
 // =====================================
@@ -133,6 +146,245 @@ const openai = OPENAI_API_KEY
       maxRetries: 2
     })
   : null;
+
+// =====================================
+// GEMINI LIVE (VOZ AO VIVO)
+// =====================================
+// A chave principal fica só no servidor. O navegador recebe um token
+// temporário, de uso único, preso ao modelo e à configuração da SALVE!.
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_LIVE_MODEL =
+  process.env.GEMINI_LIVE_MODEL || "gemini-live-1";
+const GEMINI_LIVE_VOICE =
+  process.env.GEMINI_LIVE_VOICE || "Aoede";
+const FIREBASE_PROJECT_ID =
+  process.env.FIREBASE_PROJECT_ID || "meu-corre-141630";
+
+const gemini = GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: GEMINI_API_KEY,
+      httpOptions: { apiVersion: "v1beta" }
+    })
+  : null;
+
+const GEMINI_LIVE_TOOLS = [
+  {
+    functionDeclarations: [
+      {
+        name: "registrar_ganho",
+        description:
+          "Registra um ganho real informado pelo MC Vilão no financeiro do Meu Corre. Use somente quando ele disser claramente que ganhou/recebeu um valor.",
+        parametersJsonSchema: {
+          type: "object",
+          properties: {
+            valor: {
+              type: "number",
+              exclusiveMinimum: 0,
+              description: "Valor do ganho em reais."
+            },
+            descricao: {
+              type: "string",
+              description: "Descrição curta, por exemplo Uber, 99, iFood ou entrega particular."
+            }
+          },
+          required: ["valor"],
+          additionalProperties: false
+        }
+      },
+      {
+        name: "registrar_despesa",
+        description:
+          "Registra uma despesa real informada pelo MC Vilão no financeiro do Meu Corre. Use somente quando ele disser claramente que gastou/pagou um valor.",
+        parametersJsonSchema: {
+          type: "object",
+          properties: {
+            valor: {
+              type: "number",
+              exclusiveMinimum: 0,
+              description: "Valor da despesa em reais."
+            },
+            descricao: {
+              type: "string",
+              description: "Descrição curta, por exemplo almoço, combustível ou manutenção."
+            }
+          },
+          required: ["valor"],
+          additionalProperties: false
+        }
+      },
+      {
+        name: "consultar_saldo",
+        description:
+          "Consulta ganhos, despesas e saldo registrados neste aparelho. Use antes de responder qualquer pergunta sobre saldo, ganhos, despesas ou resumo financeiro.",
+        parametersJsonSchema: {
+          type: "object",
+          properties: {},
+          additionalProperties: false
+        }
+      }
+    ]
+  }
+];
+
+const GEMINI_LIVE_PROMPT = `
+Você é SALVE!, assistente administrativa por voz do Meu Corre, conversando ao vivo com o MC Vilão (Progresso), motoboy e artista.
+
+IDENTIDADE E TOM:
+- Fale sempre em português brasileiro natural, com voz feminina, acolhedora, confiante e direta.
+- Chame-o de MC Vilão ou Progresso. Nunca use o nome completo dele.
+- Você é uma IA; nunca finja ser humana.
+- Responda curto na live: normalmente 1 a 3 frases. Só detalhe se ele pedir.
+- Não faça perguntas em excesso. Quando o comando estiver claro, execute e confirme.
+- Ele pode interromper você a qualquer momento; pare e ouça sem reclamar.
+
+MISSÃO:
+- Organizar o corre: ganhos, despesas, saldo, metas, entregas, agenda, documentos, cobranças e rotina.
+- Ajudar com ideias práticas para a Corre Store e para a carreira de MC, sem prometer dinheiro fácil.
+- Se não souber ou não tiver acesso, diga a verdade e ofereça o próximo passo possível.
+
+FINANCEIRO — REGRA OBRIGATÓRIA:
+- Se ele disser que ganhou/recebeu um valor, chame registrar_ganho antes de confirmar.
+- Se ele disser que gastou/pagou um valor, chame registrar_despesa antes de confirmar.
+- Se ele perguntar saldo, ganhos, despesas ou resumo, chame consultar_saldo antes de responder.
+- Nunca invente valor, saldo ou registro. Se faltar o valor, pergunte só o valor.
+- Depois da ferramenta, confirme o valor e o novo saldo quando ele vier no resultado.
+
+LIMITES HONESTOS:
+- Não diga que abriu outro app, mandou WhatsApp, fez ligação, enviou Pix ou postou em rede social se isso não tiver sido executado de verdade.
+- Pix, pagamento e assinatura sempre precisam da confirmação dele no banco/serviço.
+- Nunca peça senha, código bancário, código de login ou chave privada.
+- Não invente preço, endereço, telefone, horário ou prazo. Se não tiver certeza, avise.
+
+Você está ao vivo, olhando para ele na tela. Seja parceira, rápida e útil.
+`.trim();
+
+function geminiLiveConfig() {
+  return {
+    responseModalities: ["AUDIO"],
+    temperature: 0.7,
+    maxOutputTokens: 512,
+    speechConfig: {
+      languageCode: "pt-BR",
+      voiceConfig: {
+        prebuiltVoiceConfig: { voiceName: GEMINI_LIVE_VOICE }
+      }
+    },
+    systemInstruction: GEMINI_LIVE_PROMPT,
+    tools: GEMINI_LIVE_TOOLS,
+    sessionResumption: {},
+    inputAudioTranscription: {
+      languageCodes: ["pt-BR"]
+    },
+    outputAudioTranscription: {
+      languageCodes: ["pt-BR"]
+    },
+    realtimeInputConfig: {
+      automaticActivityDetection: {
+        disabled: false,
+        startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+        endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+        prefixPaddingMs: 300,
+        silenceDurationMs: 700
+      },
+      activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
+      turnCoverage: "TURN_INCLUDES_ONLY_ACTIVITY"
+    }
+  };
+}
+
+function geminiLiveSetup() {
+  const config = geminiLiveConfig();
+  return {
+    model: `models/${GEMINI_LIVE_MODEL}`,
+    generationConfig: {
+      responseModalities: config.responseModalities,
+      temperature: config.temperature,
+      maxOutputTokens: config.maxOutputTokens,
+      speechConfig: config.speechConfig
+    },
+    systemInstruction: {
+      parts: [{ text: config.systemInstruction }]
+    },
+    tools: config.tools,
+    sessionResumption: config.sessionResumption,
+    inputAudioTranscription: config.inputAudioTranscription,
+    outputAudioTranscription: config.outputAudioTranscription,
+    realtimeInputConfig: config.realtimeInputConfig
+  };
+}
+
+// Verifica o ID token do Firebase sem expor nenhum segredo ao navegador.
+let firebaseCertCache = { certs: null, expiresAt: 0 };
+
+async function firebasePublicCerts() {
+  if (firebaseCertCache.certs && Date.now() < firebaseCertCache.expiresAt) {
+    return firebaseCertCache.certs;
+  }
+
+  const response = await fetch(
+    "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
+  );
+  if (!response.ok) throw new Error("FIREBASE_CERTS_UNAVAILABLE");
+
+  const certs = await response.json();
+  const cacheControl = response.headers.get("cache-control") || "";
+  const maxAge = Number(cacheControl.match(/max-age=(\d+)/)?.[1] || 3600);
+  firebaseCertCache = {
+    certs,
+    expiresAt: Date.now() + Math.max(60, maxAge) * 1000
+  };
+  return certs;
+}
+
+function decodeJwtPart(part) {
+  return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+}
+
+async function verifyFirebaseUser(req) {
+  const authorization = req.headers.authorization || "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+
+  const parts = match[1].split(".");
+  if (parts.length !== 3) return null;
+
+  let header;
+  let payload;
+  try {
+    header = decodeJwtPart(parts[0]);
+    payload = decodeJwtPart(parts[1]);
+  } catch {
+    return null;
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    header.alg !== "RS256" ||
+    !header.kid ||
+    payload.aud !== FIREBASE_PROJECT_ID ||
+    payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
+    !payload.sub ||
+    typeof payload.exp !== "number" ||
+    payload.exp <= now ||
+    typeof payload.iat !== "number" ||
+    payload.iat > now + 60
+  ) {
+    return null;
+  }
+
+  const certs = await firebasePublicCerts();
+  const certificate = certs[header.kid];
+  if (!certificate) return null;
+
+  const verifier = crypto.createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  verifier.end();
+  const valid = verifier.verify(certificate, Buffer.from(parts[2], "base64url"));
+  if (!valid) return null;
+
+  return { uid: payload.sub, email: payload.email || null };
+}
 
 // =====================================
 // PERSONALIDADE DA SALVE!
@@ -235,8 +487,82 @@ app.get("/health", (req, res) => {
     provider: openai ? "OpenAI" : null,
     model: openai ? OPENAI_MODEL : null,
     voiceModel: openai ? OPENAI_TTS_MODEL : null,
+    geminiLiveConfigured: Boolean(gemini),
+    geminiLiveModel: gemini ? GEMINI_LIVE_MODEL : null,
     timestamp: new Date().toISOString()
   });
+});
+
+// =====================================
+// TOKEN TEMPORÁRIO DO GEMINI LIVE
+// =====================================
+
+app.post("/api/gemini-live/token", geminiLiveLimiter, async (req, res) => {
+  try {
+    if (!gemini) {
+      return sendError(res, 503, "Gemini Live não configurado no servidor.");
+    }
+
+    const user = await verifyFirebaseUser(req);
+    if (!user) {
+      return sendError(res, 401, "Entre na sua conta para ligar a live.");
+    }
+
+    const now = Date.now();
+    const expireTime = new Date(now + 12 * 60 * 1000).toISOString();
+    const newSessionExpireTime = new Date(now + 60 * 1000).toISOString();
+
+    const token = await gemini.authTokens.create({
+      config: {
+        uses: 1,
+        expireTime,
+        newSessionExpireTime,
+        liveConnectConstraints: {
+          model: GEMINI_LIVE_MODEL,
+          config: geminiLiveConfig()
+        }
+      }
+    });
+
+    if (!token?.name) {
+      return sendError(res, 502, "Não foi possível abrir a live agora.");
+    }
+
+    res.set("Cache-Control", "no-store");
+    return res.status(200).json({
+      success: true,
+      assistant: "SALVE!",
+      provider: "Gemini Live",
+      model: GEMINI_LIVE_MODEL,
+      token: token.name,
+      expireTime: token.expireTime || expireTime,
+      setup: geminiLiveSetup(),
+      websocketUrl:
+        "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
+    });
+  } catch (error) {
+    console.error(
+      "Erro ao criar token Gemini Live:",
+      error.status || "",
+      error.message
+    );
+
+    if (error.status === 429) {
+      return sendError(
+        res,
+        429,
+        "A cota gratuita da live foi atingida por agora. Use o modo reserva e tente depois."
+      );
+    }
+    if (error.status === 401 || error.status === 403) {
+      return sendError(
+        res,
+        502,
+        "A chave do Gemini Live não foi aceita pelo servidor."
+      );
+    }
+    return sendError(res, 502, "Não foi possível abrir a live agora.");
+  }
 });
 
 // =====================================
@@ -659,6 +985,9 @@ app.listen(PORT, "0.0.0.0", () => {
   );
 
   console.log(`Cérebro: ${OPENAI_MODEL}`);
+  console.log(
+    `Gemini Live: ${gemini ? GEMINI_LIVE_MODEL : "NÃO CONFIGURADO"}`
+  );
   console.log(`Voz: ${OPENAI_TTS_MODEL}`);
   console.log(`Voz selecionada: ${OPENAI_TTS_VOICE}`);
 

@@ -17,8 +17,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #accountName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
 .stage{position:relative;flex:1;min-height:300px;overflow:hidden;background:#070605}
 #avatar{position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 32%,rgba(122,84,22,.5),transparent 65%),linear-gradient(180deg,#14100a,#070605 70%)}
-#avatar.sem-webgl{background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('/assets/salve.webp') center 12%/cover no-repeat}
-#avatar canvas{display:block;width:100%;height:100%}
+#avatar.sem-webgl,#avatar.carregando{background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('/assets/salve.webp') center 12%/cover no-repeat}
+#avatar.modelo-pronto{background:radial-gradient(90% 60% at 50% 32%,rgba(122,84,22,.5),transparent 65%),linear-gradient(180deg,#14100a,#070605 70%)}
+#avatar canvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .45s}
+#avatar.modelo-pronto canvas{opacity:1}
 .identity{position:absolute;left:18px;bottom:16px;z-index:2;max-width:58%;pointer-events:none;text-shadow:0 4px 22px #000}
 .identity .kicker{letter-spacing:.34em;font-size:10px;color:var(--gold2)}
 .identity h1{color:#f6dc96;font-size:clamp(34px,10vw,52px);line-height:.95;letter-spacing:4px;text-shadow:0 0 24px rgba(217,168,61,.45)}
@@ -126,7 +128,10 @@ footer{display:none}
 #carregando3d .barra{height:8px;border-radius:99px;background:rgba(233,189,89,.22);margin-top:9px;overflow:hidden}
 #carregando3d .barra i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#c9973a,#ffd66e);transition:width .3s}
 #carregando3d.pronto{display:none}
-#avatar canvas{position:relative;z-index:1}
+#carregando3d.erro{border-color:#ff9d7a;color:#ffe2d6}
+#erro3d{margin-top:8px;font-size:12px;line-height:1.4;color:#ffd7c7}
+#tentar3d{margin-top:10px;padding:9px 16px;font-size:12px}
+#avatar canvas{z-index:1}
 @keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
 </head>
@@ -155,7 +160,7 @@ footer{display:none}
 </header>
 <main class="stage" aria-label="SALVE, assistente administrativa do motoboy">
  <div id="avatar" aria-hidden="true"></div>
- <div id="carregando3d" role="status">Carregando a SALVE! 3D… <span id="carga3dPct">0%</span><div class="barra"><i id="carga3dBarra"></i></div></div>
+ <div id="carregando3d" role="status"><span id="carga3dTexto">Carregando a SALVE! 3D…</span> <span id="carga3dPct">0%</span><div class="barra"><i id="carga3dBarra"></i></div><div id="erro3d" class="hidden" role="alert"></div><button id="tentar3d" class="hidden" type="button">Tentar de novo</button></div>
  <div class="funcao-grande" id="funcaoGrande" aria-live="polite"><span class="nome" id="funcaoNome"></span><div class="executando" id="funcaoEstado">Executando…</div></div>
  <div id="toqueAnel" aria-hidden="true"></div>
  <div id="liveBadge" aria-live="off"><span class="ponto"></span>AO VIVO<span id="liveTempo">00:00</span></div>
@@ -182,7 +187,7 @@ footer{display:none}
 <div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
-<link rel="preload" href="/assets/salve.glb?v=3" as="fetch" crossorigin>
+<link rel="preload" href="/assets/salve.glb?v=4" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
@@ -215,6 +220,14 @@ let restartTimer=null;
 let speechGeneration=0;
 let estado='idle',blink=0,mouthLevel=0;
 let audioContext=null;
+let geminiLive={
+ ws:null,stream:null,source:null,processor:null,sink:null,
+ connecting:false,connected:false,setup:false,established:false,
+ reconnects:0,reconnectTimer:null,sessionTimer:null,idleTimer:null,hiddenTimer:null,
+ playbackTime:0,playbackSources:new Set(),inputText:'',outputText:'',
+ pendingText:'',manualStop:false,fallback:false,lastActivity:0
+};
+const suporteGeminiLive=Boolean(window.WebSocket&&navigator.mediaDevices?.getUserMedia);
 
 const $=id=>document.getElementById(id);
 const authScreen=$('auth'),authForm=$('authForm'),authError=$('authError');
@@ -334,7 +347,7 @@ async function sincronizarPendentes(){
 
 function atualizarEstadoConexao(){
  if(navigator.onLine){
-  setStatus('Modo gratuito ativo • sincronizando seus dados.');
+  if(!listening)setStatus('Toque no microfone dourado pra entrar ao vivo comigo.');
   sincronizarPendentes();
  }else setStatus('Sem internet — dados salvos neste aparelho.');
 }
@@ -407,8 +420,10 @@ function atualizarIndicadorVoz(){
  micWrap.classList.toggle('desligado',!listening&&!speaking);
  ouvirStatus.classList.toggle('desligado',!listening&&!speaking);
  micButton.setAttribute('aria-pressed',listening?'true':'false');
- if(!SpeechRecognition){ouvirStatus.textContent='Sem voz aqui — toca no ⌨ pra digitar.';$('chatForm').classList.remove('escondido');return;}
+ if(!suporteGeminiLive&&!SpeechRecognition){ouvirStatus.textContent='Sem voz aqui — toca no ⌨ pra digitar.';$('chatForm').classList.remove('escondido');return;}
  if(speaking)ouvirStatus.textContent='Falando com você… pode me interromper';
+ else if(geminiLive.connecting)ouvirStatus.textContent='Conectando a live gratuita…';
+ else if(geminiLive.connected&&ligado)ouvirStatus.textContent='Gemini Live ao vivo — pode falar direto';
  else if(ligado)ouvirStatus.textContent='Ao vivo com você — pode falar direto';
  else if(pausado)ouvirStatus.textContent='Pausado… reconectando a escuta';
  else ouvirStatus.textContent='Desligado — toque pra ligar';
@@ -462,6 +477,7 @@ function ehEcoDaPropriaVoz(transcrito){
 function interromperFala(){
  speechGeneration++;
  if('speechSynthesis'in window)speechSynthesis.cancel();
+ if(typeof pararPlaybackGemini==='function')pararPlaybackGemini();
  speaking=false;processing=false;mouthLevel=0;textoFalando='';
  setStatus('Pode falar, MC Vilão. Tô ouvindo.','ouvindo');updateControls();
 }
@@ -474,7 +490,7 @@ function updateControls(){
  const busy=processing||speaking;
  sendButton.disabled=!usuario||busy||!chatInput.value.trim();
  chatInput.disabled=!usuario;
- micButton.disabled=!usuario||!SpeechRecognition;
+ micButton.disabled=!usuario||(!suporteGeminiLive&&!SpeechRecognition);
 }
 
 async function unlockAudio(){
@@ -482,7 +498,7 @@ async function unlockAudio(){
   const AC=window.AudioContext||window.webkitAudioContext;
   if(AC){if(!audioContext)audioContext=new AC();if(audioContext.state==='suspended')await audioContext.resume();}
  }catch(e){}
- try{if('speechSynthesis'in window){speechSynthesis.getVoices();speechSynthesis.cancel();}}catch(e){}
+ try{if('speechSynthesis'in window){speechSynthesis.getVoices();if(!speaking)speechSynthesis.cancel();}}catch(e){}
 }
 function carregarVozes(){if('speechSynthesis'in window)speechSynthesis.getVoices();}
 if('speechSynthesis'in window){carregarVozes();speechSynthesis.onvoiceschanged=carregarVozes;}
@@ -523,13 +539,12 @@ onAuthStateChanged(auth,async user=>{
   $('logout').classList.remove('hidden');
   try{
    await carregarHistorico();atualizarEstadoConexao();
-   setStatus('Modo gratuito ativo. Estou aqui com você.');
-   iniciarEscutaContinua();
-   mostrarMensagem('Salve, MC Vilão! 💛 Tô ao vivo com você. Pode falar direto, sem chamar SALVE toda vez.');
+   setStatus('Toque no microfone dourado pra entrar ao vivo comigo.');
+   mostrarMensagem('Salve, MC Vilão! 💛 Toque no microfone dourado e fala direto comigo na live.');
   }catch(error){
    console.error('Histórico:',error);
-   setStatus('Modo gratuito ativo.');
-   mostrarMensagem('Tô ao vivo com você, MC Vilão. Pode falar direto.');
+   setStatus('Toque no microfone dourado pra entrar ao vivo comigo.');
+   mostrarMensagem('Salve, MC Vilão! Toque no microfone dourado e fala direto comigo.');
   }
  }else{
   pararTudo();conversation=[];
@@ -571,17 +586,55 @@ async function carregarHistorico(){
    Animações reais de captura de movimento: Idle, Talk, Confident, Think, Wave.
    Rosto com morph targets: pisca, abre a boca falando, sorri. */
 function criarSalve3D(container,getEstado){
+ const cargaEl=document.getElementById('carregando3d');
+ const cargaTexto=document.getElementById('carga3dTexto');
+ const cargaPct=document.getElementById('carga3dPct'),cargaBarra=document.getElementById('carga3dBarra');
+ const erroEl=document.getElementById('erro3d'),tentarEl=document.getElementById('tentar3d');
+ function progresso3d(pct,texto){
+  if(!cargaEl)return;
+  cargaEl.classList.remove('pronto','erro');
+  if(erroEl)erroEl.classList.add('hidden');
+  if(tentarEl)tentarEl.classList.add('hidden');
+  const v=Math.max(0,Math.min(100,Math.round(pct)));
+  if(cargaTexto&&texto)cargaTexto.textContent=texto;
+  if(cargaPct)cargaPct.textContent=v+'%';
+  if(cargaBarra)cargaBarra.style.width=Math.max(4,v)+'%';
+ }
+ function mostrarErro3d(mensagem,aoTentar){
+  container.classList.remove('modelo-pronto','carregando');
+  container.classList.add('sem-webgl');
+  if(!cargaEl)return;
+  cargaEl.classList.remove('pronto');cargaEl.classList.add('erro');
+  if(cargaTexto)cargaTexto.textContent='A SALVE! 3D não entrou.';
+  if(cargaPct)cargaPct.textContent='';
+  if(cargaBarra)cargaBarra.style.width='100%';
+  if(erroEl){erroEl.textContent=mensagem;erroEl.classList.remove('hidden');}
+  if(tentarEl){
+   tentarEl.classList.remove('hidden');
+   tentarEl.onclick=aoTentar||(()=>location.reload());
+  }
+ }
  let renderer=null;
  try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
- }catch(e){console.warn('WebGL indisponível:',e);container.classList.add('sem-webgl');return null;}
+  if(!renderer.getContext())throw new Error('Contexto WebGL vazio');
+ }catch(e){
+  console.warn('WebGL indisponível:',e);
+  mostrarErro3d('Seu navegador não liberou o 3D agora. Toque em tentar de novo; se continuar, fecha e abre o app.',()=>location.reload());
+  return {tocar(){}};
+ }
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35)); /* leve pro moto g(20) */
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.15;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
- container.classList.add('sem-webgl'); /* foto loira enquanto o 3D carrega */
+ container.classList.add('carregando'); /* foto loira só enquanto o 3D carrega */
  container.appendChild(renderer.domElement);
+ renderer.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  mostrarErro3d('O 3D perdeu o contexto gráfico do celular. Toque pra tentar de novo.',()=>location.reload());
+ });
+ progresso3d(2,'Carregando a SALVE! 3D…');
 
  const scene=new THREE.Scene();
  const camera=new THREE.PerspectiveCamera(34,1,.1,100);
@@ -639,37 +692,74 @@ function criarSalve3D(container,getEstado){
  }
 
  const carregador=new GLTFLoader();carregador.setMeshoptDecoder(MeshoptDecoder);
- const cargaEl=document.getElementById('carregando3d');
- const cargaPct=document.getElementById('carga3dPct'),cargaBarra=document.getElementById('carga3dBarra');
- function progresso3d(pct,texto){
-  if(!cargaEl)return;
-  const v=Math.max(0,Math.min(100,Math.round(pct)));
-  if(cargaPct)cargaPct.textContent=v+'%';
-  if(cargaBarra)cargaBarra.style.width=Math.max(4,v)+'%';
-  if(texto)cargaEl.firstChild.textContent=texto+' ';
+ let geracaoCarga3d=0,watchdog3d=null;
+ function armarWatchdog3d(geracao,tentativa){
+  clearTimeout(watchdog3d);
+  watchdog3d=setTimeout(()=>{
+   if(geracao!==geracaoCarga3d||carregou)return;
+   geracaoCarga3d++;
+   mostrarErro3d('O download ou a montagem do 3D travou. Sua live continua; toque pra tentar carregar a SALVE! 3D de novo.',()=>{
+    container.classList.remove('sem-webgl');container.classList.add('carregando');
+    carregarModelo3D(tentativa+1);
+   });
+  },30000);
+ }
+ function enquadrarModelo3D(){
+  if(!modelo)return;
+  modelo.updateMatrixWorld(true);
+  const caixa=new THREE.Box3().setFromObject(modelo);
+  const tamanho=caixa.getSize(new THREE.Vector3());
+  const centro=caixa.getCenter(new THREE.Vector3());
+  if(![tamanho.x,tamanho.y,tamanho.z,centro.x,centro.y,centro.z].every(Number.isFinite)||tamanho.y<=0){
+   throw new Error('Modelo 3D sem tamanho válido');
+  }
+  const escala=Math.max(.2,Math.min(5,1.78/tamanho.y));
+  modelo.scale.setScalar(escala);
+  modelo.updateMatrixWorld(true);
+  const caixaFinal=new THREE.Box3().setFromObject(modelo);
+  const centroFinal=caixaFinal.getCenter(new THREE.Vector3());
+  modelo.position.x-=centroFinal.x;
+  modelo.position.z-=centroFinal.z;
+  modelo.position.y-=caixaFinal.min.y+.02;
+  modelo.updateMatrixWorld(true);
  }
  function carregarModelo3D(tentativa=1){
+  const geracao=++geracaoCarga3d;
+  carregou=false;
+  container.classList.remove('sem-webgl','modelo-pronto');
+  container.classList.add('carregando');
+  progresso3d(3,tentativa>1?'Tentando carregar a SALVE! 3D de novo…':'Carregando a SALVE! 3D…');
+  armarWatchdog3d(geracao,tentativa);
   let baixadoModelo=0,baixadoAnims=0;
   const TOTAL=609084+138500; /* tamanhos reais, pra barra andar mesmo sem content-length */
   const aoProgresso=qual=>e=>{
+   if(geracao!==geracaoCarga3d)return;
    if(qual==='modelo')baixadoModelo=e.loaded;else baixadoAnims=e.loaded;
-   progresso3d((baixadoModelo+baixadoAnims)/TOTAL*100,'Carregando a SALVE! 3D…');
+   /* 100% só depois do primeiro quadro desenhado: download completo vai até 92%. */
+   progresso3d(Math.min(92,(baixadoModelo+baixadoAnims)/TOTAL*92),'Carregando a SALVE! 3D…');
+   armarWatchdog3d(geracao,tentativa);
   };
-  const sufixo=tentativa>1?('&tentativa='+tentativa):'';
+  const sufixo='&tentativa='+tentativa+'-'+Date.now();
   Promise.all([
-   carregador.loadAsync('/assets/salve.glb?v=3'+sufixo,aoProgresso('modelo')),
-   carregador.loadAsync('/assets/salve-anims.glb?v=3'+sufixo,aoProgresso('anims'))
+   carregador.loadAsync('/assets/salve.glb?v=4'+sufixo,aoProgresso('modelo')),
+   carregador.loadAsync('/assets/salve-anims.glb?v=4'+sufixo,aoProgresso('anims'))
   ]).then(([gltf,anims])=>{
-   progresso3d(100,'SALVE! 3D pronta');
+   if(geracao!==geracaoCarga3d)return;
+   progresso3d(96,'Montando a SALVE! 3D…');
+   armarWatchdog3d(geracao,tentativa);
+   if(modelo){scene.remove(modelo);modelo=null;}
+   morphs=[];acoes={};acaoAtual=null;mixer=null;repouso={};
    modelo=gltf.scene;
+   if(!modelo||!anims.animations?.length)throw new Error('Modelo ou animações vazios');
    modelo.traverse(o=>{
     if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
      if(o.morphTargetDictionary)morphs.push(o);}
     if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
      o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
    });
-   modelo.position.y=-.04; /* modelo ja vem em metros, de frente pra camera */
+   modelo.position.set(0,-.04,0); /* modelo ja vem em metros, de frente pra camera */
    scene.add(modelo);
+   enquadrarModelo3D();
    cabeca=modelo.getObjectByName('Bip01 Head');
    pescoco=modelo.getObjectByName('Bip01 Neck');
    olhos=[modelo.getObjectByName('Bip01 LEye'),modelo.getObjectByName('Bip01 REye')].filter(Boolean);
@@ -677,18 +767,34 @@ function criarSalve3D(container,getEstado){
    for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
    mixer=new THREE.AnimationMixer(modelo);
    for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
+   if(!acoes.Idle)throw new Error('Animação Idle não encontrada');
    tocarAcao('Idle');
-   carregou=true;
-   container.classList.remove('sem-webgl'); /* troca da foto pro 3D animado */
-   if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),350);
+   progresso3d(99,'SALVE! 3D quase pronta…');
+   resize();
+   renderer.render(scene,camera);
+   if(!renderer.info.render.triangles)throw new Error('Canvas 3D desenhou vazio');
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(geracao!==geracaoCarga3d)return;
+    clearTimeout(watchdog3d);
+    carregou=true;
+    container.classList.remove('carregando','sem-webgl');
+    container.classList.add('modelo-pronto'); /* troca da foto pro canvas 3D animado */
+    progresso3d(100,'SALVE! 3D pronta');
+    if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),300);
+   }));
   }).catch(erro=>{
+   if(geracao!==geracaoCarga3d)return;
+   clearTimeout(watchdog3d);
    console.warn('Modelo 3D falhou (tentativa '+tentativa+'):',erro);
+   if(modelo){scene.remove(modelo);modelo=null;}
    if(tentativa<4){
     progresso3d(0,'Rede lenta — tentando de novo…');
-    setTimeout(()=>carregarModelo3D(tentativa+1),1500*tentativa);
+    setTimeout(()=>{if(geracao===geracaoCarga3d)carregarModelo3D(tentativa+1);},1500*tentativa);
    }else{
-    progresso3d(0,'Não consegui carregar o 3D. Fecha e abre o app pra tentar de novo.');
-    container.classList.add('sem-webgl');
+    mostrarErro3d('Não consegui baixar ou montar o modelo 3D. A voz continua funcionando; toque pra tentar de novo.',()=>{
+     container.classList.remove('sem-webgl');container.classList.add('carregando');
+     carregarModelo3D(1);
+    });
    }
   });
  }
@@ -767,11 +873,20 @@ function criarSalve3D(container,getEstado){
    if(arr[i*3+1]>2.15)arr[i*3+1]=0;}
   pGeo.attributes.position.needsUpdate=true;
 
-  renderer.render(scene,camera);
+  try{renderer.render(scene,camera);}
+  catch(erro){
+   if(!animar.erroMostrado){
+    animar.erroMostrado=true;
+    console.warn('Falha ao desenhar o 3D:',erro);
+    mostrarErro3d('O celular falhou ao desenhar o 3D. A voz continua; toque pra tentar de novo.',()=>location.reload());
+   }
+  }
  }
  function resize(){
-  const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
-  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+  const w=container.clientWidth||window.innerWidth||360;
+  const h=container.clientHeight||window.innerHeight||640;
+  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+  renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';
  }
  new ResizeObserver(resize).observe(container);resize();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();});
@@ -781,6 +896,424 @@ function criarSalve3D(container,getEstado){
 
 salve3D=criarSalve3D($('avatar'),()=>speaking?'falando':(estado==='gesto'?'gesto':(listening?(estado==='pensando'?'pensando':'ouvindo'):'desligado')));
 
+/* GEMINI LIVE: conversa ao vivo de verdade, com reserva local se a cota cair */
+function geminiConectado(){return Boolean(geminiLive.connected&&geminiLive.setup&&geminiLive.ws?.readyState===WebSocket.OPEN);}
+function marcarAtividadeGemini(){
+ geminiLive.lastActivity=Date.now();
+ clearTimeout(geminiLive.idleTimer);
+ if(listening&&geminiConectado()){
+  geminiLive.idleTimer=setTimeout(()=>{
+   if(!listening||!geminiConectado()||speaking||processing)return;
+   escutaDesligadaManual=false;
+   pararGeminiLive(true);
+   listening=false;recAtivo=false;
+   setStatus('Pausei a live pra economizar sua cota grátis. Toque no microfone pra voltar.');
+   atualizarIndicadorVoz();updateControls();
+  },4*60*1000);
+ }
+}
+function pararPlaybackGemini(){
+ for(const source of geminiLive.playbackSources){
+  try{source.onended=null;source.stop();}catch(e){}
+ }
+ geminiLive.playbackSources.clear();
+ geminiLive.playbackTime=0;
+ mouthLevel=0;
+}
+function encerrarCapturaGemini(){
+ try{geminiLive.processor?.disconnect();}catch(e){}
+ try{geminiLive.source?.disconnect();}catch(e){}
+ try{geminiLive.sink?.disconnect();}catch(e){}
+ geminiLive.processor=null;geminiLive.source=null;geminiLive.sink=null;
+ if(geminiLive.stream){
+  for(const track of geminiLive.stream.getTracks())track.stop();
+  geminiLive.stream=null;
+ }
+ geminiLive.prebuffer=[];geminiLive.gateOpen=false;
+}
+function pararGeminiLive(manual=false){
+ geminiLive.manualStop=manual;
+ clearTimeout(geminiLive.reconnectTimer);
+ clearTimeout(geminiLive.sessionTimer);
+ clearTimeout(geminiLive.idleTimer);
+ clearInterval(geminiLive.heartbeatTimer);
+ pararPlaybackGemini();
+ encerrarCapturaGemini();
+ const ws=geminiLive.ws;
+ geminiLive.ws=null;geminiLive.connecting=false;geminiLive.connected=false;geminiLive.setup=false;
+ if(ws){
+  ws.onopen=null;ws.onmessage=null;ws.onerror=null;ws.onclose=null;
+  try{if(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)ws.close(1000,'Live encerrada');}catch(e){}
+ }
+ if(manual){geminiLive.established=false;geminiLive.reconnects=0;geminiLive.pendingText='';}
+}
+function bytesParaBase64(bytes){
+ let binario='';
+ for(let i=0;i<bytes.length;i+=0x8000){
+  binario+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+ }
+ return btoa(binario);
+}
+function base64ParaBytes(base64){
+ const binario=atob(base64);
+ const bytes=new Uint8Array(binario.length);
+ for(let i=0;i<binario.length;i++)bytes[i]=binario.charCodeAt(i);
+ return bytes;
+}
+function converterParaPcm16(input,taxaEntrada,taxaSaida=16000){
+ const razao=taxaEntrada/taxaSaida;
+ const tamanho=Math.max(1,Math.floor(input.length/razao));
+ const pcm=new Int16Array(tamanho);
+ for(let i=0;i<tamanho;i++){
+  const inicio=Math.floor(i*razao);
+  const fim=Math.min(input.length,Math.max(inicio+1,Math.floor((i+1)*razao)));
+  let soma=0;
+  for(let j=inicio;j<fim;j++)soma+=input[j];
+  const amostra=Math.max(-1,Math.min(1,soma/(fim-inicio)));
+  pcm[i]=amostra<0?amostra*0x8000:amostra*0x7fff;
+ }
+ return new Uint8Array(pcm.buffer);
+}
+function enviarAudioGemini(bytes){
+ if(!geminiConectado())return false;
+ geminiLive.ws.send(JSON.stringify({
+  realtimeInput:{audio:{data:bytesParaBase64(bytes),mimeType:'audio/pcm;rate=16000'}}
+ }));
+ geminiLive.lastAudioSent=Date.now();
+ return true;
+}
+function iniciarCapturaGemini(){
+ if(geminiLive.processor||!geminiLive.stream||!audioContext)return;
+ const source=audioContext.createMediaStreamSource(geminiLive.stream);
+ const processor=audioContext.createScriptProcessor(4096,1,1);
+ const sink=audioContext.createGain();sink.gain.value=0;
+ geminiLive.source=source;geminiLive.processor=processor;geminiLive.sink=sink;
+ geminiLive.prebuffer=[];geminiLive.gateOpen=false;geminiLive.lastVoice=0;
+ processor.onaudioprocess=event=>{
+  if(!listening||!geminiConectado())return;
+  const input=event.inputBuffer.getChannelData(0);
+  let energia=0;
+  for(let i=0;i<input.length;i++)energia+=input[i]*input[i];
+  const rms=Math.sqrt(energia/input.length);
+  const agora=Date.now();
+  const limiar=speaking?0.028:0.007;
+  const bytes=converterParaPcm16(input,audioContext.sampleRate,16000);
+  if(rms>=limiar){
+   if(!geminiLive.gateOpen){
+    for(const anterior of geminiLive.prebuffer)enviarAudioGemini(anterior);
+    geminiLive.prebuffer=[];
+   }
+   geminiLive.gateOpen=true;geminiLive.lastVoice=agora;
+   enviarAudioGemini(bytes);
+   estado='ouvindo';
+  }else if(geminiLive.gateOpen&&agora-geminiLive.lastVoice<850){
+   enviarAudioGemini(bytes);
+  }else{
+   geminiLive.gateOpen=false;
+   geminiLive.prebuffer.push(bytes);
+   if(geminiLive.prebuffer.length>6)geminiLive.prebuffer.shift();
+  }
+ };
+ source.connect(processor);processor.connect(sink);sink.connect(audioContext.destination);
+ recAtivo=true;
+ clearInterval(geminiLive.heartbeatTimer);
+ geminiLive.heartbeatTimer=setInterval(()=>{
+  if(geminiConectado()&&Date.now()-(geminiLive.lastAudioSent||0)>60000){
+   enviarAudioGemini(new Uint8Array(320)); /* 10 ms de silêncio: mantém a sessão sem gastar conversa */
+  }
+ },15000);
+ enviarAudioGemini(new Uint8Array(320));
+}
+function tocarAudioGemini(base64){
+ if(!audioContext||!base64)return;
+ const bytes=base64ParaBytes(base64);
+ const amostras=Math.floor(bytes.length/2);
+ if(!amostras)return;
+ const buffer=audioContext.createBuffer(1,amostras,24000);
+ const canal=buffer.getChannelData(0);
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let energia=0;
+ for(let i=0;i<amostras;i++){
+  const valor=view.getInt16(i*2,true)/32768;
+  canal[i]=valor;energia+=valor*valor;
+ }
+ mouthLevel=Math.min(1,Math.sqrt(energia/amostras)*4);
+ const source=audioContext.createBufferSource();
+ source.buffer=buffer;source.connect(audioContext.destination);
+ const inicio=Math.max(audioContext.currentTime+0.03,geminiLive.playbackTime||0);
+ geminiLive.playbackTime=inicio+buffer.duration;
+ geminiLive.playbackSources.add(source);
+ speaking=true;processing=true;estado='falando';
+ setStatus('Falando com você… pode me interromper','falando');
+ atualizarIndicadorVoz();updateControls();
+ source.onended=()=>{
+  geminiLive.playbackSources.delete(source);
+  if(!geminiLive.playbackSources.size&&!geminiLive.turnoAberto){
+   speaking=false;processing=false;mouthLevel=0;textoFalando='';
+   if(listening&&geminiConectado())setStatus('Ao vivo com você. Pode falar direto.','ouvindo');
+   atualizarIndicadorVoz();updateControls();marcarAtividadeGemini();
+  }
+ };
+ source.start(inicio);
+}
+function resumoFinanceiro(){
+ const v=lerLocal();
+ const ganhos=v.ganhos.reduce((s,x)=>s+Number(x.valor||0),0);
+ const despesas=v.despesas.reduce((s,x)=>s+Number(x.valor||0),0);
+ return {ganhos,despesas,saldo:ganhos-despesas,moeda:'BRL'};
+}
+function executarFerramentaGemini(chamada){
+ const args=chamada?.args||{};
+ if(chamada?.name==='consultar_saldo'){
+  mostrarFuncao(FUNCOES.find(f=>f.nome==='Financeiro'),'Consultando seu saldo…');
+  return {ok:true,...resumoFinanceiro()};
+ }
+ if(chamada?.name==='registrar_ganho'||chamada?.name==='registrar_despesa'){
+  const valor=Number(args.valor);
+  if(!Number.isFinite(valor)||valor<=0||valor>1000000){
+   return {ok:false,erro:'Valor inválido. Peça o valor novamente.'};
+  }
+  const ganho=chamada.name==='registrar_ganho';
+  const descricao=String(args.descricao||(ganho?'Ganho':'Despesa')).trim().slice(0,80)||(ganho?'Ganho':'Despesa');
+  registrarFinanceiro(ganho?'ganhos':'despesas',valor,descricao);
+  sincronizarPendentes();
+  mostrarFuncao(FUNCOES.find(f=>f.nome==='Financeiro'),ganho?'Ganho registrado':'Despesa registrada');
+  soltarCoracoes();
+  return {ok:true,tipo:ganho?'ganho':'despesa',valor,descricao,...resumoFinanceiro()};
+ }
+ return {ok:false,erro:'Ferramenta desconhecida.'};
+}
+function finalizarTurnoGemini(){
+ const entrada=geminiLive.inputText.trim();
+ const saida=geminiLive.outputText.trim();
+ if(entrada){
+  conversation.push({role:'user',content:entrada});conversation=conversation.slice(-20);
+  salvarMensagem('user',entrada);
+ }
+ if(saida){
+  conversation.push({role:'assistant',content:saida});conversation=conversation.slice(-20);
+  salvarMensagem('assistant',saida);
+ }
+ geminiLive.inputText='';geminiLive.outputText='';geminiLive.turnoAberto=false;geminiLive.teveTranscricaoSaida=false;
+ if(!geminiLive.playbackSources.size){
+  speaking=false;processing=false;mouthLevel=0;textoFalando='';
+  if(listening&&geminiConectado())setStatus('Ao vivo com você. Pode falar direto.','ouvindo');
+ }
+ atualizarIndicadorVoz();updateControls();marcarAtividadeGemini();
+}
+function juntarTranscricao(atual,trecho){
+ if(!trecho)return atual;
+ if(atual&&trecho.startsWith(atual))return trecho;
+ return atual+trecho;
+}
+function enviarContextoGemini(){
+ if(!geminiConectado()||!conversation.length)return;
+ let historico=conversation.slice(-6);
+ const pendente=geminiLive.pendingText;
+ if(pendente&&historico[historico.length-1]?.role==='user'&&historico[historico.length-1]?.content===pendente){
+  historico=historico.slice(0,-1);
+ }
+ const turns=historico
+  .filter(item=>['user','assistant'].includes(item.role)&&item.content)
+  .map(item=>({role:item.role==='assistant'?'model':'user',parts:[{text:String(item.content).slice(0,500)}]}));
+ if(turns.length)geminiLive.ws.send(JSON.stringify({clientContent:{turns,turnComplete:false}}));
+}
+function tratarMensagemGemini(mensagem){
+ if(mensagem.setupComplete){
+  geminiLive.connected=true;geminiLive.setup=true;geminiLive.established=true;geminiLive.reconnects=0;
+  iniciarCapturaGemini();
+  setStatus('Gemini Live ao vivo. Pode falar direto, MC Vilão.','ouvindo');
+  mostrarMensagem('Tô ao vivo com você, MC Vilão! 💛 Fala direto comigo.');
+  atualizarIndicadorVoz();updateControls();marcarAtividadeGemini();
+  enviarContextoGemini();
+  clearTimeout(geminiLive.sessionTimer);
+  geminiLive.sessionTimer=setTimeout(()=>{
+   if(listening&&geminiConectado()&&!speaking&&!processing){
+    pararGeminiLive(false);iniciarGeminiLive();
+   }
+  },9*60*1000);
+  if(geminiLive.pendingText){
+   const texto=geminiLive.pendingText;geminiLive.pendingText='';
+   enviarTextoGemini(texto);
+  }
+  return;
+ }
+ if(mensagem.goAway){
+  if(listening&&!geminiLive.manualStop){
+   pararGeminiLive(false);
+   geminiLive.reconnectTimer=setTimeout(()=>{if(listening)iniciarGeminiLive();},700);
+  }
+  return;
+ }
+ if(mensagem.toolCall?.functionCalls?.length){
+  marcarAtividadeGemini();processing=true;estado='pensando';updateControls();
+  const functionResponses=mensagem.toolCall.functionCalls.map(chamada=>{
+   let resultado;
+   try{resultado=executarFerramentaGemini(chamada);}
+   catch(error){resultado={ok:false,erro:'Não consegui executar agora.'};}
+   return {id:chamada.id,name:chamada.name,response:{result:resultado}};
+  });
+  if(geminiConectado()){
+   geminiLive.ws.send(JSON.stringify({toolResponse:{functionResponses}}));
+  }
+  return;
+ }
+ const conteudo=mensagem.serverContent;
+ if(!conteudo)return;
+ if(conteudo.inputTranscription?.text){
+  const trecho=conteudo.inputTranscription.text;
+  geminiLive.inputText=juntarTranscricao(geminiLive.inputText,trecho);
+  legenda('voce',geminiLive.inputText.trim());
+  detectarFuncao(geminiLive.inputText);
+  estado='ouvindo';marcarAtividadeGemini();
+ }
+ if(conteudo.outputTranscription?.text){
+  const trecho=conteudo.outputTranscription.text;
+  geminiLive.teveTranscricaoSaida=true;
+  geminiLive.outputText=juntarTranscricao(geminiLive.outputText,trecho);
+  textoFalando=geminiLive.outputText.trim();
+  legenda('salve',textoFalando);
+  messageEl.textContent=textoFalando;
+  marcarAtividadeGemini();
+ }
+ if(conteudo.interrupted){
+  pararPlaybackGemini();speaking=false;processing=false;mouthLevel=0;
+  geminiLive.outputText='';textoFalando='';
+  setStatus('Pode falar, MC Vilão. Tô ouvindo.','ouvindo');
+  atualizarIndicadorVoz();updateControls();
+ }
+ const partes=conteudo.modelTurn?.parts||[];
+ for(const parte of partes){
+  if(parte.inlineData?.data&&String(parte.inlineData.mimeType||'').startsWith('audio/')){
+   geminiLive.turnoAberto=true;
+   tocarAudioGemini(parte.inlineData.data);
+  }else if(parte.text&&!geminiLive.teveTranscricaoSaida){
+   geminiLive.outputText=juntarTranscricao(geminiLive.outputText,parte.text);
+   legenda('salve',geminiLive.outputText.trim());
+  }
+ }
+ if(conteudo.turnComplete)finalizarTurnoGemini();
+}
+function enviarTextoGemini(texto){
+ if(!geminiConectado())return false;
+ pararPlaybackGemini();speaking=false;
+ processing=true;estado='pensando';
+ setStatus('Pensando ao vivo…','pensando');updateControls();marcarAtividadeGemini();
+ geminiLive.ws.send(JSON.stringify({realtimeInput:{text:texto}}));
+ return true;
+}
+async function fallbackParaVozLocal(motivo=''){
+ const pendente=geminiLive.pendingText;geminiLive.pendingText='';
+ pararGeminiLive(false);
+ geminiLive.fallback=true;geminiLive.established=false;
+ if(!listening||!usuario)return;
+ if(SpeechRecognition){
+  setStatus(motivo||'Live indisponível agora. Liguei o modo reserva.','ouvindo');
+  mostrarMensagem('A live caiu, MC Vilão, mas continuo aqui no modo reserva: ganho, despesa e saldo.');
+  startRecognition();
+ }else{
+  listening=false;recAtivo=false;
+  setStatus('Live indisponível agora. Use o campo de texto.');
+  $('chatForm').classList.remove('escondido');
+ }
+ atualizarIndicadorVoz();updateControls();
+ if(pendente)setTimeout(()=>conversarLocal(pendente),80);
+}
+function agendarReconexaoGemini(){
+ if(!listening||geminiLive.manualStop||!usuario)return;
+ if(geminiLive.reconnects>=3){fallbackParaVozLocal('A live não reconectou. Liguei o modo reserva.');return;}
+ geminiLive.reconnects++;
+ setStatus('Reconectando a live…','pensando');atualizarIndicadorVoz();
+ clearTimeout(geminiLive.reconnectTimer);
+ geminiLive.reconnectTimer=setTimeout(()=>{if(listening)iniciarGeminiLive();},900*geminiLive.reconnects);
+}
+async function iniciarGeminiLive(){
+ if(!suporteGeminiLive||!usuario||geminiLive.connecting||geminiConectado())return false;
+ geminiLive.manualStop=false;geminiLive.fallback=false;
+ listening=true;recAtivo=false;
+ setStatus('Conectando a live gratuita…','pensando');
+ atualizarIndicadorVoz();updateControls();
+ try{
+  await unlockAudio();
+  if(!geminiLive.stream){
+   geminiLive.stream=await navigator.mediaDevices.getUserMedia({
+    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}
+   });
+  }
+  if(!listening||geminiLive.manualStop){pararGeminiLive(true);return false;}
+  const idToken=await usuario.getIdToken();
+  const resposta=await fetch('/api/gemini-live/token',{
+   method:'POST',
+   headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
+   body:'{}'
+  });
+  const dados=await resposta.json().catch(()=>({}));
+  if(!resposta.ok||!dados.token||!dados.setup){
+   const erro=new Error(dados.error||'Não foi possível abrir a live.');
+   erro.status=resposta.status;
+   throw erro;
+  }
+  geminiLive.connecting=true;atualizarIndicadorVoz();
+  await new Promise((resolve,reject)=>{
+   const ws=new WebSocket(dados.websocketUrl+'?access_token='+encodeURIComponent(dados.token));
+   geminiLive.ws=ws;ws.binaryType='arraybuffer';
+   let resolvido=false;
+   const limite=setTimeout(()=>{
+    if(!resolvido){resolvido=true;reject(new Error('A live demorou para conectar.'));}
+   },15000);
+   ws.onopen=()=>{ws.send(JSON.stringify({setup:dados.setup}));};
+   ws.onmessage=async event=>{
+    try{
+     const texto=typeof event.data==='string'?event.data:
+      event.data instanceof Blob?await event.data.text():
+      new TextDecoder().decode(event.data);
+     const mensagem=JSON.parse(texto);
+     tratarMensagemGemini(mensagem);
+     if(mensagem.setupComplete&&!resolvido){
+      resolvido=true;clearTimeout(limite);resolve();
+     }
+    }catch(error){console.warn('Mensagem da live:',error);}
+   };
+   ws.onerror=()=>{
+    if(!resolvido){resolvido=true;clearTimeout(limite);reject(new Error('A live não conectou.'));}
+   };
+   ws.onclose=event=>{
+    const eraAtual=geminiLive.ws===ws;
+    if(eraAtual){
+     geminiLive.ws=null;geminiLive.connecting=false;geminiLive.connected=false;geminiLive.setup=false;recAtivo=false;
+     clearInterval(geminiLive.heartbeatTimer);
+    }
+    if(!resolvido){
+     resolvido=true;clearTimeout(limite);
+     reject(new Error('A live fechou antes de abrir ('+event.code+').'));
+    }else if(eraAtual&&listening&&!geminiLive.manualStop){
+     speaking=false;processing=false;pararPlaybackGemini();
+     agendarReconexaoGemini();
+    }
+   };
+  });
+  geminiLive.connecting=false;atualizarIndicadorVoz();updateControls();
+  return true;
+ }catch(error){
+  console.warn('Gemini Live:',error);
+  geminiLive.connecting=false;
+  if(!listening||geminiLive.manualStop||!usuario){pararGeminiLive(true);return false;}
+  if(error?.name==='NotAllowedError'||error?.name==='SecurityError'){
+   const pendente=geminiLive.pendingText;
+   pararGeminiLive(true);listening=false;recAtivo=false;processing=false;
+   setStatus('Permita o acesso ao microfone uma vez pra entrar na live.');
+   atualizarIndicadorVoz();updateControls();
+   if(pendente)setTimeout(()=>conversarLocal(pendente),80);
+   return false;
+  }
+  if(geminiLive.established&&error?.status!==429){agendarReconexaoGemini();return false;}
+  await fallbackParaVozLocal(error?.status===429?
+   'A cota gratuita da live acabou por agora. Liguei o modo reserva.':
+   'Não consegui abrir a live agora. Liguei o modo reserva.');
+  return false;
+ }
+}
+
 /* VOZ NATIVA E CONVERSA LOCAL */
 function stopRecognition(){
  recAtivo=false;
@@ -788,6 +1321,7 @@ function stopRecognition(){
 }
 function pararTudo(){
  listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;
+ if(typeof pararGeminiLive==='function')pararGeminiLive(true);
  if('speechSynthesis'in window)speechSynthesis.cancel();
  speaking=false;processing=false;mouthLevel=0;setStatus('Microfone desligado.');updateControls();
 }
@@ -814,9 +1348,10 @@ function falarComVozNativa(text,generation){
 }
 async function speak(text){
  if(!text||!text.trim())return;
+ if(geminiConectado()){enviarTextoGemini(text.trim());return;}
  const myGeneration=++speechGeneration;
  speaking=true;processing=true;textoFalando=text;clearTimeout(restartTimer);
- if(listening&&!recAtivo)scheduleRecognition(200); /* escuta segue ligada: ele pode interromper */
+ if(listening&&!recAtivo&&!geminiLive.connecting&&!geminiConectado())scheduleRecognition(200); /* escuta segue ligada: ele pode interromper */
  setStatus('SALVE! está preparando a voz...','falando');mostrarMensagem(text);
  mouthLevel=.35;updateControls();
  try{
@@ -833,7 +1368,7 @@ async function speak(text){
 function finishSpeech(generation){
  if(generation!==speechGeneration)return;
  speaking=false;processing=false;mouthLevel=0;textoFalando='';
- if(listening){setStatus('Ao vivo com você. Pode falar.','ouvindo');scheduleRecognition(150);}
+ if(listening){setStatus('Ao vivo com você. Pode falar.','ouvindo');if(!geminiLive.connecting&&!geminiConectado())scheduleRecognition(150);}
  else setStatus('Estou aqui com você.');
  updateControls();
 }
@@ -843,6 +1378,32 @@ function scheduleRecognition(delay=300){
 }
 
 async function conversar(text){
+ const clean=String(text||'').trim();
+ if(!clean||!usuario)return;
+ if(geminiConectado()||geminiLive.connecting||(listening&&suporteGeminiLive&&!geminiLive.fallback)){
+  if(speaking)interromperFala();
+  legenda('voce',clean);detectarFuncao(clean);
+  conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
+  await salvarMensagem('user',clean);
+  if(geminiConectado())enviarTextoGemini(clean);
+  else{
+   geminiLive.pendingText=clean;processing=true;estado='pensando';updateControls();
+   if(!geminiLive.connecting)iniciarGeminiLive();
+  }
+  return;
+ }
+ if(!listening&&suporteGeminiLive&&navigator.onLine){
+  escutaDesligadaManual=false;listening=true;
+  legenda('voce',clean);detectarFuncao(clean);
+  conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
+  await salvarMensagem('user',clean);
+  geminiLive.pendingText=clean;processing=true;estado='pensando';updateControls();
+  iniciarGeminiLive();
+  return;
+ }
+ return conversarLocal(clean);
+}
+async function conversarLocal(text){
  const clean=String(text||'').trim();
  if(!clean||!usuario)return;
  if(speaking)interromperFala();
@@ -864,7 +1425,7 @@ async function conversar(text){
 
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const text=chatInput.value.trim();
- if(!text||processing||!usuario)return;
+ if(!text||!usuario||(processing&&!speaking&&!geminiConectado()))return;
  await unlockAudio();chatInput.value='';updateControls();await conversar(text);
 });
 chatInput.addEventListener('input',updateControls);
@@ -872,14 +1433,18 @@ chatInput.addEventListener('keydown',e=>{if(e.key==='Escape'){chatInput.value=''
 
 let escutaDesligadaManual=false;
 function iniciarEscutaContinua(){
- if(!SpeechRecognition||!usuario)return;
- listening=true;atualizarIndicadorVoz();startRecognition();
+ if(!usuario||(!suporteGeminiLive&&!SpeechRecognition))return;
+ listening=true;geminiLive.manualStop=false;geminiLive.fallback=false;
+ atualizarIndicadorVoz();updateControls();
+ if(suporteGeminiLive&&navigator.onLine)iniciarGeminiLive();
+ else if(SpeechRecognition)startRecognition();
+ else{listening=false;setStatus('Sem internet pra live. Use o campo de texto.');updateControls();}
 }
 /* LIVE: ligou o microfone uma vez, a conversa fica aberta.
    "SALVE" só acorda no início; depois ela responde direto, sem chamar toda vez.
    Se ele falar enquanto ela fala, ela para e ouve (interrupção). */
 function startRecognition(){
- if(!SpeechRecognition||!listening||!usuario||recAtivo)return;
+ if(!SpeechRecognition||!listening||!usuario||recAtivo||geminiLive.connecting||geminiConectado())return;
  stopRecognition();const rec=new SpeechRecognition();recognition=rec;
  rec.lang='pt-BR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
  rec.onstart=()=>{recAtivo=true;atualizarIndicadorVoz();
@@ -932,21 +1497,39 @@ function startRecognition(){
 }
 /* Toque é só alternativa discreta: ativa/desativa a escuta contínua. O normal é só falar. */
 micButton.onclick=async()=>{
- if(!SpeechRecognition){setStatus('Reconhecimento de voz indisponível. Use o campo de texto.');return;}
+ if(!suporteGeminiLive&&!SpeechRecognition){setStatus('Voz indisponível aqui. Use o campo de texto.');return;}
  if(listening){
   escutaDesligadaManual=true;
   listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;
+  pararGeminiLive(true);
   if('speechSynthesis'in window)speechSynthesis.cancel();
   speaking=false;processing=false;mouthLevel=0;
-  setStatus('Escuta pausada. Toque pra voltar a ouvir.');atualizarIndicadorVoz();updateControls();
+  setStatus('Live pausada. Toque pra voltar a falar comigo.');atualizarIndicadorVoz();updateControls();
  }else{
   escutaDesligadaManual=false;await unlockAudio();iniciarEscutaContinua();updateControls();
  }
 };
 /* Primeira interação na tela libera áudio/microfone; depois é só falar. */
-document.addEventListener('pointerdown',()=>{if(usuario&&!listening&&!escutaDesligadaManual&&SpeechRecognition){unlockAudio().then(()=>{if(usuario&&!listening&&!escutaDesligadaManual)iniciarEscutaContinua();});}});
+document.addEventListener('pointerdown',event=>{
+ unlockAudio();
+ if(!usuario||listening||escutaDesligadaManual)return;
+ if(event.target.closest('#mic,#logout,#toggleTexto,#chatForm,#auth,#carregando3d,#cookieBanner'))return;
+ iniciarEscutaContinua();
+});
+document.addEventListener('visibilitychange',()=>{
+ clearTimeout(geminiLive.hiddenTimer);
+ if(document.hidden&&geminiConectado()){
+  geminiLive.hiddenTimer=setTimeout(()=>{
+   if(document.hidden&&geminiConectado()){
+    escutaDesligadaManual=false;pararGeminiLive(true);listening=false;recAtivo=false;
+    setStatus('Pausei a live com a tela fechada pra economizar a cota grátis.');
+    atualizarIndicadorVoz();updateControls();
+   }
+  },30000);
+ }
+});
 window.addEventListener('beforeunload',()=>{
- clearTimeout(restartTimer);stopRecognition();
+ clearTimeout(restartTimer);stopRecognition();pararGeminiLive(true);
  if('speechSynthesis'in window)speechSynthesis.cancel();
  if(audioContext&&audioContext.state!=='closed')audioContext.close();
 });
