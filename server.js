@@ -46,31 +46,29 @@ const allowedOrigins = originsConfig
   .filter(Boolean);
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      // Permite ferramentas locais e chamadas sem Origin.
-      if (!origin) {
-        return callback(null, true);
-      }
+  cors((req, callback) => {
+    const origin = req.headers.origin;
 
-      const normalizedOrigin = origin.replace(/\/$/, "");
+    // Permite ferramentas locais e chamadas sem Origin.
+    if (!origin) {
+      return callback(null, { origin: true, methods: ["GET", "POST", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"], credentials: false, optionsSuccessStatus: 204 });
+    }
 
-      if (allowedOrigins.includes(normalizedOrigin)) {
-        return callback(null, true);
-      }
+    const normalizedOrigin = origin.replace(/\/$/, "");
 
-      return callback(new Error("CORS_ORIGIN_DENIED"));
-    },
+    // A própria página do app (mesmo domínio) sempre pode chamar a API.
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(normalizedOrigin).host === req.headers.host;
+    } catch (e) {
+      sameOrigin = false;
+    }
 
-    methods: ["GET", "POST", "OPTIONS"],
+    if (sameOrigin || allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, { origin: true, methods: ["GET", "POST", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"], credentials: false, optionsSuccessStatus: 204 });
+    }
 
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization"
-    ],
-
-    credentials: false,
-    optionsSuccessStatus: 204
+    return callback(new Error("CORS_ORIGIN_DENIED"));
   })
 );
 
@@ -120,7 +118,7 @@ app.use("/api", apiLimiter);
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
 const OPENAI_MODEL =
-  process.env.OPENAI_MODEL || "gpt-6.2-astra";
+  process.env.OPENAI_MODEL || "gpt-4o-mini";
 
 const OPENAI_TTS_MODEL =
   process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts";
@@ -516,6 +514,24 @@ Evite parecer uma leitura automática.
 app.get("/", (req, res) => {
   res.sendFile(
     path.join(__dirname, "index.html")
+  );
+});
+
+// Serve somente a imagem pública da assistente SALVE!.
+// Nenhum outro arquivo do projeto é exposto por esta rota.
+app.get("/assets/salve.webp", (req, res) => {
+  res.set({
+    "Content-Type": "image/webp",
+    "Cache-Control": "public, max-age=86400",
+    "X-Content-Type-Options": "nosniff"
+  });
+  res.sendFile(
+    path.join(__dirname, "assets", "salve.webp"),
+    error => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ success: false, error: "Imagem não encontrada." });
+      }
+    }
   );
 });
 

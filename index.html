@@ -4,48 +4,121 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080808">
-<meta name="description" content="Meu Corre — sua assistente SALVE!">
+<meta name="description" content="Meu Corre — SALVE!, sua assistente administrativa por voz para motoboy.">
 <title>Meu Corre | SALVE!</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#080808;color:#fff;font-family:Arial,sans-serif;min-height:100vh;overflow:hidden}
-.app{max-width:500px;height:100dvh;margin:auto;padding:20px;display:flex;flex-direction:column}
+:root{--gold:#e9bd59;--gold2:#f4d98c;--ink:#fff7e8;--muted:#d8c9a8;--panel:rgba(18,14,8,.72);--line:rgba(233,189,89,.38)}
+body{background:radial-gradient(800px 500px at 50% -10%,#4a2f0d,transparent),linear-gradient(165deg,#090807,#17110a 55%,#050505);color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif;min-height:100dvh}
+.app{position:relative;max-width:560px;min-height:100dvh;margin:auto;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.logo{color:#e9bd59;font-size:19px;font-weight:bold;letter-spacing:3px}
-#account{display:flex;align-items:center;gap:8px;font-size:11px;color:#d8bc79}
-.stage{flex:1;min-height:180px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
-#avatar{position:absolute;inset:0;width:100%;height:100%}
+.logo{color:var(--gold);font-size:17px;font-weight:900;letter-spacing:3px}
+#account{display:flex;align-items:center;gap:8px;font-size:11px;color:#e6d3a3;min-width:0}
+#accountName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.stage{position:relative;flex:1;min-height:300px;overflow:hidden;background:#070605}
+#avatar{position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 32%,rgba(122,84,22,.5),transparent 65%),linear-gradient(180deg,#14100a,#070605 70%)}
+#avatar.sem-webgl{background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('/assets/salve.webp') center 12%/cover no-repeat}
 #avatar canvas{display:block;width:100%;height:100%}
-.identity{position:absolute;bottom:9%;z-index:2;text-align:center;pointer-events:none}
-.identity h1{color:#edc76c;font-size:30px;letter-spacing:7px;text-shadow:0 0 20px #d9a83d66}
-.status{margin-top:10px;color:#b6a47d;font-size:13px}
-.message{min-height:48px;max-height:105px;overflow:auto;text-align:center;color:#ddd;line-height:1.5;font-size:14px;padding:8px;white-space:pre-wrap}
-.chat-form{display:flex;gap:8px;width:100%;padding:7px 0}
-.chat-form input{min-width:0;flex:1;padding:13px 15px;border-radius:24px;border:1px solid #78602e;background:#15120c;color:#fff;font-size:14px;outline:none}
-.chat-form input:focus{border-color:#e9bd59}
-.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:8px 0 5px}
-button{border:1px solid #d5aa4c;border-radius:28px;padding:12px 16px;background:linear-gradient(135deg,#f1d17c,#b78327);color:#151008;font-weight:bold;cursor:pointer}
+.identity{position:absolute;left:18px;bottom:16px;z-index:2;max-width:58%;pointer-events:none;text-shadow:0 4px 22px #000}
+.identity .kicker{letter-spacing:.34em;font-size:10px;color:var(--gold2)}
+.identity h1{color:#f6dc96;font-size:clamp(34px,10vw,52px);line-height:.95;letter-spacing:4px;text-shadow:0 0 24px rgba(217,168,61,.45)}
+.identity p{margin-top:6px;color:#ffeec2;font-size:13px;line-height:1.35}
+.status{margin-top:8px;color:#ffe9ae;font-size:12px;font-weight:700}
+.message{min-height:36px;max-height:76px;overflow:auto;text-align:center;color:#f3ead6;line-height:1.4;font-size:13px;padding:7px 10px;white-space:pre-wrap;background:rgba(255,255,255,.045);border:1px solid rgba(233,189,89,.18);border-radius:16px}
+.chat-form{display:flex;gap:8px;width:100%}
+.chat-form input{min-width:0;flex:1;padding:13px 16px;border-radius:999px;border:1px solid #78602e;background:rgba(10,8,5,.78);color:#fff;font-size:14px;outline:none}
+.chat-form input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,189,89,.22)}
+.controls{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+button{border:1px solid #d5aa4c;border-radius:999px;padding:11px 15px;background:linear-gradient(135deg,#f1d17c,#b78327);color:#151008;font-weight:900;cursor:pointer;font:inherit}
 button.secondary{background:#211b10;color:#e8bd58}
 button:disabled{opacity:.45;cursor:not-allowed}
-footer{text-align:center;color:#766b52;font-size:10px;padding:8px}
-#auth{position:fixed;inset:0;background:#080808ee;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px}
-.auth-card{width:100%;max-width:380px;background:#17140e;border:1px solid #a77d32;border-radius:20px;padding:25px;box-shadow:0 0 35px #b7832733}
-.auth-card h2{color:#edc76c;text-align:center;margin-bottom:8px}
-.auth-card p{color:#b9ad91;text-align:center;font-size:13px;margin-bottom:20px}
-.auth-card input{display:block;width:100%;padding:14px;margin:10px 0;border-radius:9px;border:1px solid #78602e;background:#090909;color:white;font-size:15px}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe29a;outline-offset:2px}
+
+.funcao-grande{position:absolute;left:50%;top:12%;transform:translate(-50%,-8px) scale(.92);z-index:4;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;max-width:92%}
+.funcao-grande.mostrar{opacity:1;transform:translate(-50%,0) scale(1)}
+.funcao-grande .nome{display:inline-block;padding:10px 26px;border-radius:999px;border:1px solid #ffd66e;background:rgba(10,8,4,.82);color:#ffe9ae;font-size:clamp(26px,8vw,40px);font-weight:900;letter-spacing:2px;box-shadow:0 0 34px rgba(233,189,89,.55);text-shadow:0 0 18px rgba(255,214,110,.6)}
+.funcao-grande .executando{margin-top:8px;color:#ffeec2;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 2px 12px #000}
+.mic-zone{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 0}
+.mic-wrap{position:relative;width:150px;height:150px;display:grid;place-items:center}
+.mic-wrap .onda{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,214,110,.0);pointer-events:none}
+.mic-wrap.ouvindo .onda{animation:onda 1.8s ease-out infinite}
+.mic-wrap.ouvindo .onda:nth-child(2){animation-delay:.6s}
+.mic-wrap.ouvindo .onda:nth-child(3){animation-delay:1.2s}
+@keyframes onda{0%{transform:scale(.62);border-color:rgba(255,214,110,.85)}100%{transform:scale(1.05);border-color:rgba(255,214,110,0)}}
+#mic{width:132px;height:132px;border-radius:50%;border:2px solid #ffd66e;background:radial-gradient(circle at 35% 30%,#f7dd96,#c9973a 58%,#8a5f17);color:#1a1206;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 40px rgba(233,189,89,.35);transition:transform .25s,box-shadow .25s}
+#mic svg{width:52px;height:52px}
+#mic .mic-label{font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;padding:0 10px;text-align:center;line-height:1.25}
+.mic-wrap.ouvindo #mic{transform:scale(1.04);box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 64px rgba(255,214,110,.75)}
+.mic-wrap.falando #mic{animation:respira 1s ease-in-out infinite}
+@keyframes respira{50%{transform:scale(1.07)}}
+.ouvir-status{text-align:center;color:#ffe9ae;font-size:15px;font-weight:800;min-height:22px}
+.ouvir-dica{text-align:center;color:#b7a67e;font-size:11px;line-height:1.45;max-width:420px}
+.chat-form{opacity:.72}
+.chat-form input{padding:10px 14px;font-size:13px}
+#send{padding:10px 14px;font-size:12px}
+.controls{gap:6px}
+#test{background:none;border:none;color:#9b8a66;font-size:11px;text-decoration:underline;padding:4px}
+footer{text-align:center;color:#9b8a66;font-size:10px;padding:2px}
+#pointer{position:absolute;z-index:6;width:46px;height:46px;left:76%;top:210px;transform:translate(-50%,-50%);transition:left .85s cubic-bezier(.2,.9,.25,1.25),top .85s cubic-bezier(.2,.9,.25,1.25),opacity .3s;filter:drop-shadow(0 0 16px rgba(255,214,110,.9));pointer-events:none;opacity:0}
+#pointer svg{width:100%;height:100%}
+#pointer .ring{transform-origin:center;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.22);opacity:.45}}
+@media (prefers-reduced-motion:reduce){#pointer{transition:none}#pointer .ring,.mic-wrap.ouvindo .onda{animation:none}}
+#auth{position:fixed;inset:0;background:linear-gradient(rgba(0,0,0,.68),rgba(0,0,0,.86)),url('/assets/salve.webp') center 15%/cover no-repeat;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:380px;background:rgba(20,16,10,.92);border:1px solid #a77d32;border-radius:24px;padding:25px;box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 35px rgba(183,131,39,.25);backdrop-filter:blur(14px)}
+.auth-card h2{color:#edc76c;text-align:center;margin-bottom:8px;letter-spacing:3px}
+.auth-card p{color:#d8c9a8;text-align:center;font-size:13px;margin-bottom:20px}
+.auth-card input{display:block;width:100%;padding:14px;margin:10px 0;border-radius:12px;border:1px solid #78602e;background:#090909;color:white;font-size:15px}
 .auth-card button{width:100%;margin-top:10px}
-#authError{color:#ff9b87;font-size:12px;min-height:18px;margin-top:10px}
+#authError{color:#ffb09d;font-size:12px;min-height:18px;margin-top:10px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hidden{display:none!important}
-@media(max-width:360px){.app{padding:15px 12px}.controls button{padding:11px 12px;font-size:11px}.identity h1{font-size:26px}}
+@media(max-width:380px){.app{padding:12px 10px 8px}.identity{left:14px;bottom:12px}#mic{width:118px;height:118px}}
+
+/* TELA LIMPA: só SALVE!, microfone e uma frase de estado */
+.app{padding:0;gap:0;max-width:640px}
+header{position:absolute;top:10px;right:12px;z-index:8}
+.logo{display:none}
+#accountName{display:none}
+#logout{padding:6px 12px;font-size:11px;opacity:.85}
+.stage{border:none;border-radius:0;min-height:100dvh;box-shadow:none;background-position:center 12%}
+.identity{left:0;right:0;bottom:auto;top:26px;max-width:none;text-align:center}
+.identity .kicker,.identity p,.identity .status{display:none}
+.identity h1{font-size:clamp(30px,8vw,44px)}
+.message{position:absolute;left:50%;transform:translateX(-50%);bottom:238px;z-index:5;width:min(92%,480px);min-height:0;max-height:96px;opacity:0;pointer-events:none;transition:opacity .4s;background:rgba(8,6,3,.78)}
+.message.mostrar{opacity:1}
+.mic-zone{position:absolute;left:0;right:0;bottom:34px;z-index:5;gap:8px}
+#mic .mic-label{display:none}
+#mic svg{width:60px;height:60px}
+.ouvir-status{font-size:16px;text-shadow:0 2px 14px #000}
+.ouvir-dica{display:none}
+footer{display:none}
+.controls{display:none}
+.chat-form{position:absolute;left:12px;right:64px;bottom:12px;z-index:7;opacity:1}
+.chat-form.escondido{display:none}
+#toggleTexto{position:absolute;right:12px;bottom:12px;z-index:8;width:42px;height:42px;border-radius:50%;padding:0;background:rgba(20,16,10,.55);border:1px solid rgba(233,189,89,.35);color:#cbb27a;font-size:17px;display:grid;place-items:center}
+.aviso-discreto{position:absolute;left:0;right:0;bottom:8px;z-index:4;text-align:center;color:rgba(216,201,168,.55);font-size:9.5px;pointer-events:none;padding:0 56px}
+
+/* LIGADO / DESLIGADO bem claro */
+.mic-wrap.desligado #mic{filter:grayscale(.92) brightness(.5);box-shadow:0 10px 26px rgba(0,0,0,.6);border-color:#6b6252}
+.mic-wrap.desligado .onda{animation:none;border-color:transparent}
+.mic-wrap.pausado #mic{filter:grayscale(.45) brightness(.78);box-shadow:0 12px 30px rgba(0,0,0,.6)}
+.mic-wrap.pausado .onda{animation:none;border-color:transparent}
+.ouvir-status.desligado{color:#a99c80}
+#toqueAnel{position:absolute;z-index:6;width:26px;height:26px;border-radius:50%;border:3px solid #ffd66e;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
+#toqueAnel.tocou{animation:toqueRipple .75s ease-out}
+@keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
 </head>
 <body>
 <div id="auth">
  <div class="auth-card">
   <h2>MEU CORRE</h2>
-  <p id="authDescription">Entre na sua conta para conversar com a SALVE!</p>
+  <p id="authDescription">Entre para a SALVE!, sua assistente administrativa por voz, cuidar do seu corre.</p>
   <form id="authForm">
+   <label class="sr-only" for="email">Seu e-mail</label>
    <input id="email" type="email" placeholder="Seu e-mail" autocomplete="email" required>
+   <label class="sr-only" for="password">Sua senha</label>
    <input id="password" type="password" placeholder="Sua senha" minlength="6" autocomplete="current-password" required>
    <button id="authSubmit" type="submit">ENTRAR</button>
   </form>
@@ -54,26 +127,36 @@ footer{text-align:center;color:#766b52;font-size:10px;padding:8px}
  </div>
 </div>
 
-<div class="app">
+<div class="app" id="app">
+<div id="pointer" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="34" fill="none" stroke="#ffd66e" stroke-width="3"/><path d="M43 82V42c0-6 10-6 10 0V27c0-7 11-7 11 0v13V23c0-7 11-7 11 0v21c8-4 14 2 11 11l-8 23c-3 10-12 15-23 15S43 90 43 82z" fill="#ffe1a0" stroke="#8a5a16" stroke-width="3"/></svg></div>
 <header>
  <div class="logo">MEU CORRE</div>
  <div id="account"><span id="accountName">Conectando...</span><button id="logout" class="secondary hidden" type="button">SAIR</button></div>
 </header>
-<main class="stage">
- <div id="avatar"></div>
- <div class="identity"><h1>SALVE!</h1><div class="status" id="status">Estou aqui com você.</div></div>
+<main class="stage" aria-label="SALVE, assistente administrativa do motoboy">
+ <div id="avatar" aria-hidden="true"></div>
+ <div class="funcao-grande" id="funcaoGrande" aria-live="polite"><span class="nome" id="funcaoNome"></span><div class="executando" id="funcaoEstado">Executando…</div></div>
+ <div id="toqueAnel" aria-hidden="true"></div>
+ <div class="identity"><h1>SALVE!</h1><div class="status sr-only" id="status">Estou aqui com você.</div></div>
 </main>
-<div class="message" id="message" aria-live="polite">Sua assistente está pronta para conversar.</div>
-
-<form class="chat-form" id="chatForm">
- <input id="chatInput" type="text" maxlength="4000" placeholder="Converse com a SALVE..." autocomplete="off" aria-label="Mensagem para SALVE" disabled>
+<div class="message" id="message" aria-live="polite"></div>
+<div class="mic-zone">
+ <div class="mic-wrap" id="micWrap">
+  <span class="onda"></span><span class="onda"></span><span class="onda"></span>
+  <button id="mic" type="button" disabled aria-label="Microfone: fale SALVE para comandar">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+   <span class="mic-label sr-only" id="micLabel">Microfone</span>
+  </button>
+ </div>
+ <div class="ouvir-status" id="ouvirStatus">Ouvindo… fala “SALVE”</div>
+ 
+</div>
+<form class="chat-form escondido" id="chatForm">
+ <input id="chatInput" type="text" maxlength="4000" placeholder="Digita aqui…" autocomplete="off" aria-label="Mensagem para SALVE" disabled>
  <button id="send" type="submit" disabled>ENVIAR</button>
 </form>
-<div class="controls">
- <button id="mic" type="button" disabled>ATIVAR MICROFONE</button>
- <button class="secondary" id="test" type="button" disabled>TESTAR VOZ</button>
-</div>
-<footer>MEU CORRE • SALVE! É UMA INTELIGÊNCIA ARTIFICIAL</footer>
+<button id="toggleTexto" type="button" aria-label="Digitar em vez de falar">⌨</button>
+<div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
 <script type="module">
@@ -100,7 +183,7 @@ const auth=getAuth(firebaseApp);
 const db=getFirestore(firebaseApp);
 
 let usuario=null,cadastro=false,conversation=[];
-let recognition=null,listening=false,speaking=false,processing=false;
+let recognition=null,listening=false,speaking=false,processing=false,recAtivo=false;
 let restartTimer=null;
 let speechGeneration=0;
 let estado='idle',blink=0,mouthLevel=0;
@@ -109,7 +192,7 @@ let audioContext=null;
 const $=id=>document.getElementById(id);
 const authScreen=$('auth'),authForm=$('authForm'),authError=$('authError');
 const authSubmit=$('authSubmit'),toggleAuth=$('toggleAuth');
-const micButton=$('mic'),testButton=$('test'),sendButton=$('send');
+const micButton=$('mic'),sendButton=$('send');
 const chatInput=$('chatInput'),messageEl=$('message'),statusEl=$('status');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 
@@ -187,7 +270,7 @@ function respostaOffline(texto){
  }
  if(/(despesa|gastei|gasto|paguei|abasteci|comprei|registrar despesa|anotar despesa)/.test(frase)){
   if(!Number.isFinite(valor)||valor<=0)return 'Qual foi o valor da despesa? Exemplo: registrar despesa 15 almoço.';
-  const descricao=frase.replace(/.*?(?:despesa|gastei|gasto|paguei|abasteci|comprei)\s*/,'').replace(/^r?\$?\s*\d+(?:[.,]\d{1,2})?\s*/,'').trim();
+  const descricao=frase.replace(/.*?(?:despesa|gastei|gasto|paguei|abasteci|comprei)\s*/,'').replace(/r?\$?\s*\d+(?:[.,]\d{1,2})?/g,' ').replace(/\s+/g,' ').trim();
   registrarFinanceiro('despesas',valor,descricao||'Despesa');
   sincronizarPendentes();
   return 'Anotei '+moeda(valor)+' de despesa'+(descricao?' com descrição “'+descricao+'”':'')+'. 💛';
@@ -227,13 +310,95 @@ function atualizarEstadoConexao(){
 window.addEventListener('online',atualizarEstadoConexao);
 window.addEventListener('offline',atualizarEstadoConexao);
 
-function setStatus(text,state='idle'){statusEl.textContent=text;estado=state;}
+
+/* INTERFACE VOZ-PRIMEIRO: escuta contínua, palavra de ativação SALVE, função grande na tela */
+const appEl=$('app'),pointerEl=$('pointer');
+const micWrap=$('micWrap'),micLabel=$('micLabel'),ouvirStatus=$('ouvirStatus');
+const funcaoGrande=$('funcaoGrande'),funcaoNome=$('funcaoNome'),funcaoEstado=$('funcaoEstado');
+const FUNCOES=[
+ {nome:'Voz total',chaves:'voz,falar,comando,microfone,administrativa,secretaria',desc:'Você fala e eu organizo e executo, sem você tocar no celular.'},
+ {nome:'Agenda',chaves:'agenda,compromisso,compromissos,horario,horarios,reuniao,calendario,agendar',desc:'Compromissos, horários e lembretes do seu dia, por comando de voz.'},
+ {nome:'Financeiro',chaves:'financeiro,financas,ganho,ganhos,despesa,despesas,saldo,extrato,combustivel,meta,registrar ganho,registrar despesa',desc:'Ganhos, despesas e saldo. Fala “registrar ganho 80”, “registrar despesa 15” ou “meu saldo”.'},
+ {nome:'Clientes',chaves:'cliente,clientes,contato,contatos,destinatario,remetente',desc:'Clientes e contatos: quem chama, quem recebe e os endereços do corre.'},
+ {nome:'Documentos',chaves:'documento,documentos,cnh,crlv,licenciamento,habilitacao,papelada',desc:'CNH, CRLV, licenciamento e prazos importantes, organizados pra você.'},
+ {nome:'Cobranças e Pix',chaves:'cobranca,cobrancas,cobrar,pix,pagar,pagamento,transferir,transferencia,boleto,vencimento,tap pay,tap,nfc,maquininha,aproximacao',desc:'Eu preparo a cobrança e o Pix; você confirma com segurança no banco.'},
+ {nome:'Relatórios',chaves:'relatorio,relatorios,resumo,resumo do dia,fechamento,balanco',desc:'Resumo do dia: ganhos, despesas, entregas e pendências.'},
+ {nome:'Mobilidade',chaves:'mobilidade,rota,rotas,mapa,waze,transito,entrega,entregas,endereco',desc:'Rotas, trânsito, endereços e organização das entregas.'},
+ {nome:'WhatsApp',chaves:'whatsapp,zap,mensagem,mensagens',desc:'Mandar e ouvir mensagens de clientes por comando de voz.'},
+ {nome:'Ligações',chaves:'ligacao,ligacoes,liga pro,ligar pro,liga,ligar,telefone,chama,chamar',desc:'Eu ligo pro cliente ou contato que você mandar.'},
+ {nome:'Alarmes',chaves:'alarme,alarmes,despertador,acorda,lembrete,lembretes',desc:'Despertador e lembretes criados por voz.'},
+ {nome:'Apps e delivery',chaves:'aplicativo,aplicativos,app,apps,abre,abrir,delivery,ifood,uber,rappi,entregador,instagram,facebook,tiktok,rede social,redes sociais,postar,posta',desc:'Abrir apps de delivery e redes sociais por comando de voz, conforme as permissões de cada plataforma.'}
+];
+let gestoTimer=null,funcaoTimer=null,salve3D=null;
+function normalizarTexto(texto){
+ return String(texto||'').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function mostrarFuncao(funcao,estadoTexto='Executando…'){
+ if(!funcao)return;
+ funcaoNome.textContent=funcao.nome;
+ funcaoEstado.textContent=estadoTexto;
+ funcaoGrande.classList.add('mostrar');
+ if(salve3D)salve3D.tocar();
+ setTimeout(()=>{const anel=$('toqueAnel'),fr=funcaoGrande.getBoundingClientRect(),ar=appEl.getBoundingClientRect();
+  anel.style.left=(fr.right-ar.left-14)+'px';anel.style.top=(fr.top-ar.top+fr.height/2)+'px';
+  anel.classList.remove('tocou');void anel.offsetWidth;anel.classList.add('tocou');},430);
+ clearTimeout(funcaoTimer);
+ funcaoTimer=setTimeout(()=>funcaoGrande.classList.remove('mostrar'),4200);
+ const appRect=appEl.getBoundingClientRect(),micRect=micButton.getBoundingClientRect();
+ pointerEl.style.left=(micRect.left-appRect.left+micRect.width/2)+'px';
+ pointerEl.style.top=(micRect.top-appRect.top+6)+'px';
+ pointerEl.style.opacity='.92';
+ estado='gesto';
+ clearTimeout(gestoTimer);
+ gestoTimer=setTimeout(()=>{if(estado==='gesto')estado='idle';pointerEl.style.opacity='0';},1600);
+}
+function detectarFuncao(texto){
+ const frase=' '+normalizarTexto(texto).replace(/[^a-z0-9 ]+/g,' ')+' ';
+ let melhor=null,maiorPontuacao=0;
+ for(const funcao of FUNCOES){
+  let pontuacao=0;
+  for(const palavra of funcao.chaves.split(',')){
+   const chave=normalizarTexto(palavra).trim();
+   if(chave&&frase.includes(' '+chave+' '))pontuacao+=(chave.includes(' ')?3:1)+chave.length/100;
+  }
+  if(pontuacao>maiorPontuacao){maiorPontuacao=pontuacao;melhor=funcao;}
+ }
+ if(melhor)mostrarFuncao(melhor);
+ return melhor;
+}
+function atualizarIndicadorVoz(){
+ const ligado=listening&&recAtivo&&!speaking;
+ const pausado=listening&&!recAtivo&&!speaking;
+ micWrap.classList.toggle('ouvindo',ligado);
+ micWrap.classList.toggle('falando',speaking);
+ micWrap.classList.toggle('pausado',pausado);
+ micWrap.classList.toggle('desligado',!listening&&!speaking);
+ ouvirStatus.classList.toggle('desligado',!listening&&!speaking);
+ micButton.setAttribute('aria-pressed',listening?'true':'false');
+ if(!SpeechRecognition){ouvirStatus.textContent='Sem voz aqui — toca no ⌨ pra digitar.';$('chatForm').classList.remove('escondido');return;}
+ if(speaking)ouvirStatus.textContent='Falando…';
+ else if(ligado)ouvirStatus.textContent='Ouvindo… fala “SALVE”';
+ else if(pausado)ouvirStatus.textContent='Pausado… reconectando a escuta';
+ else ouvirStatus.textContent='Desligado — toque pra ligar';
+}
+
+
+let mensagemTimer=null;
+function mostrarMensagem(texto){
+ messageEl.textContent=texto;messageEl.classList.add('mostrar');
+ clearTimeout(mensagemTimer);
+ mensagemTimer=setTimeout(()=>messageEl.classList.remove('mostrar'),6000);
+}
+$('toggleTexto').onclick=()=>{
+ const form=$('chatForm');form.classList.toggle('escondido');
+ if(!form.classList.contains('escondido'))chatInput.focus();
+};
+function setStatus(text,state='idle'){statusEl.textContent=text;estado=state;atualizarIndicadorVoz();}
 function updateControls(){
  const busy=processing||speaking;
  sendButton.disabled=!usuario||busy||!chatInput.value.trim();
  chatInput.disabled=!usuario;
- micButton.disabled=!usuario||(!SpeechRecognition&&!listening);
- testButton.disabled=!usuario||busy;
+ micButton.disabled=!usuario||!SpeechRecognition;
 }
 
 async function unlockAudio(){
@@ -250,7 +415,7 @@ toggleAuth.onclick=()=>{
  cadastro=!cadastro;
  authSubmit.textContent=cadastro?'CRIAR CONTA':'ENTRAR';
  toggleAuth.textContent=cadastro?'JÁ TENHO CONTA':'CRIAR UMA CONTA';
- $('authDescription').textContent=cadastro?'Crie sua conta no Meu Corre.':'Entre na sua conta para conversar com a SALVE!';
+ $('authDescription').textContent=cadastro?'Crie sua conta e deixe a SALVE! organizar seu corre.':'Entre para a SALVE!, sua assistente administrativa por voz, cuidar do seu corre.';
  $('password').autocomplete=cadastro?'new-password':'current-password';
  authError.textContent='';
 };
@@ -283,11 +448,12 @@ onAuthStateChanged(auth,async user=>{
   try{
    await carregarHistorico();atualizarEstadoConexao();
    setStatus('Modo gratuito ativo. Estou aqui com você.');
-   messageEl.textContent='Salve! 💛 Estou pronta para ajudar no seu corre.';
+   iniciarEscutaContinua();
+   mostrarMensagem('Salve! 💛 Fala um comando que eu organizo seu corre.');
   }catch(error){
    console.error('Histórico:',error);
    setStatus('Modo gratuito ativo.');
-   messageEl.textContent='Seu modo gratuito está pronto. O histórico remoto será carregado quando possível.';
+   mostrarMensagem('Estou pronta. Fala “SALVE” e o comando.');
   }
  }else{
   pararTudo();conversation=[];
@@ -303,7 +469,7 @@ $('logout').onclick=async()=>{pararTudo();await signOut(auth);};
 async function salvarMensagem(role,content){
  if(!usuario)return;
  guardarMensagemLocal(role,content);
- if(navigator.onLine)await sincronizarPendentes();
+ if(navigator.onLine)sincronizarPendentes().catch(()=>{});
 }
 
 async function carregarHistorico(){
@@ -313,7 +479,7 @@ async function carregarHistorico(){
  }
  try{
   const q=query(collection(db,'usuarios',usuario.uid,'conversas'),orderBy('criadoEm','desc'),limit(20));
-  const result=await getDocs(q);
+  const result=await Promise.race([getDocs(q),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
   conversation=result.docs.reverse().map(item=>{const d=item.data();return {role:d.role,content:d.content};})
    .filter(item=>['user','assistant'].includes(item.role)&&typeof item.content==='string'&&item.content.trim()).slice(-20);
   if(!conversation.length)conversation=lerLocal().mensagens.slice(-20).map(x=>({role:x.role,content:x.content}));
@@ -323,102 +489,445 @@ async function carregarHistorico(){
  }
 }
 
-/* PERSONAGEM 3D */
-const container=$('avatar');
-const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(35,1,.1,100);
-camera.position.set(0,1.35,6.8);camera.lookAt(0,1.15,0);
-let renderer=null;
-try{
- renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+/* SALVE! 3D — mulher adulta sexy e elegante, premium preto e dourado.
+   Curvas marcadas, vestido curto e justo com decote, pernas e salto,
+   cabelo longo ondulado, maquiagem marcante. Sem nudez explícita.
+   Ela reage aos estados e TOCA na função com ripple dourado. */
+function criarSalve3D(container,getEstado){
+ let renderer=null;
+ try{
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
+ }catch(e){console.warn('WebGL indisponível:',e);container.classList.add('sem-webgl');return null;}
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.25;
+ renderer.toneMappingExposure=1.28;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  container.appendChild(renderer.domElement);
-}catch(error){
- console.warn('WebGL indisponível:',error);
- container.textContent='✦';
- container.style.cssText='display:grid;place-items:center;color:#e9bd59;font-size:90px;text-shadow:0 0 35px #d9a83d';
-}
-scene.add(new THREE.HemisphereLight(0xffe7b5,0x17101c,2));
-const keyLight=new THREE.DirectionalLight(0xffe3a0,3);keyLight.position.set(3,5,5);scene.add(keyLight);
-const fillLight=new THREE.PointLight(0xc18b35,35,10);fillLight.position.set(-3,2,3);scene.add(fillLight);
-const rimLight=new THREE.PointLight(0xffc64c,45,8);rimLight.position.set(0,3,-2);scene.add(rimLight);
-const gold=new THREE.MeshStandardMaterial({color:0xd6a638,metalness:.8,roughness:.25});
-const black=new THREE.MeshStandardMaterial({color:0x151515,metalness:.45,roughness:.38});
-const skin=new THREE.MeshStandardMaterial({color:0xdcae91,roughness:.65});
-const hair=new THREE.MeshStandardMaterial({color:0x21150f,roughness:.42});
-const white=new THREE.MeshStandardMaterial({color:0xf5eee4});
-const iris=new THREE.MeshStandardMaterial({color:0x805126});
-const dark=new THREE.MeshStandardMaterial({color:0x170d0b});
-function sphere(parent,material,x,y,z,sx,sy,sz){
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);
- mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);parent.add(mesh);return mesh;
-}
-function capsule(parent,material,x,y,z,r,length){
- const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(r,length,6,16),material);
- mesh.position.set(x,y,z);parent.add(mesh);return mesh;
-}
-const character=new THREE.Group();scene.add(character);character.position.y=-1.45;
-const halo=new THREE.Mesh(new THREE.TorusGeometry(1.45,.012,8,100),new THREE.MeshBasicMaterial({color:0xb98b36,transparent:true,opacity:.5}));
-halo.position.set(0,2,-.8);character.add(halo);
-const leftLeg=new THREE.Group(),rightLeg=new THREE.Group();leftLeg.position.set(-.23,.65,0);rightLeg.position.set(.23,.65,0);character.add(leftLeg,rightLeg);
-[leftLeg,rightLeg].forEach(leg=>{capsule(leg,black,0,-.42,0,.14,.65);sphere(leg,gold,0,-.84,.08,.16,.045,.22);sphere(leg,black,0,-.91,.13,.18,.10,.3);});
-const torso=new THREE.Group();torso.position.set(0,1.35,0);character.add(torso);
-capsule(torso,black,0,0,0,.34,.65);sphere(torso,black,0,-.38,0,.34,.22,.23);
-const chestLine=new THREE.Mesh(new THREE.TorusGeometry(.25,.018,8,60),gold);chestLine.position.set(0,.12,.27);torso.add(chestLine);
-sphere(torso,gold,0,.18,.34,.055,.055,.025);
-const arms=[];
-function createArm(side){
- const pivot=new THREE.Group();pivot.position.set(side*.42,.22,0);torso.add(pivot);
- capsule(pivot,black,side*.04,-.29,0,.105,.43);sphere(pivot,gold,side*.04,-.58,0,.11,.11,.11);
- capsule(pivot,black,side*.04,-.83,.01,.09,.38);sphere(pivot,skin,side*.04,-1.09,.04,.105,.14,.09);
- sphere(pivot,gold,side*.04,-.98,.05,.11,.035,.11);arms.push({pivot,side});
-}
-createArm(-1);createArm(1);capsule(character,skin,0,2.03,0,.105,.22);
-const head=new THREE.Group();head.position.set(0,2.47,0);character.add(head);
-sphere(head,skin,0,0,0,.39,.49,.34);sphere(head,hair,0,.18,-.13,.41,.43,.34);
-sphere(head,hair,0,.43,-.02,.40,.22,.35);sphere(head,hair,-.17,.30,.22,.22,.19,.13);
-sphere(head,hair,.12,.34,.22,.25,.15,.13);sphere(head,hair,-.36,-.12,-.02,.11,.42,.19);
-sphere(head,hair,.36,-.12,-.02,.11,.42,.19);
-const eyes=[];
-[-1,1].forEach(side=>{
- sphere(head,white,side*.145,.06,.295,.092,.075,.045);
- const eye=sphere(head,iris,side*.145,.06,.335,.047,.052,.02);
- sphere(head,dark,side*.145,.06,.352,.023,.03,.012);sphere(head,white,side*.13,.08,.365,.012,.012,.008);
- eyes.push(eye);sphere(head,hair,side*.145,.17,.30,.10,.025,.025);
-});
-sphere(head,skin,0,-.02,.35,.055,.10,.065);
-const mouth=sphere(head,dark,0,-.20,.315,.105,.018,.025);
-sphere(head,skin,-.39,-.02,0,.075,.12,.07);sphere(head,skin,.39,-.02,0,.075,.12,.07);
-sphere(head,gold,-.41,-.13,.04,.035,.045,.035);sphere(head,gold,.41,-.13,.04,.035,.045,.035);
-const clock=new THREE.Clock();
-function animar(){
- requestAnimationFrame(animar);const t=clock.getElapsedTime();
- torso.position.y=1.35+Math.sin(t*2)*.018;torso.scale.y=1+Math.sin(t*2)*.012;
- head.rotation.y=Math.sin(t*.6)*.045;head.rotation.z=Math.sin(t*.8)*.018;
- arms.forEach(({pivot,side},i)=>{
-  let target=0;if(estado==='ouvindo')target=side*.08;if(estado==='pensando')target=side*.18;
-  if(estado==='falando')target=side*.15+Math.sin(t*3+i)*.08;if(estado==='gesto')target=side===1?-.85:.08;
-  pivot.rotation.z+=(target-pivot.rotation.z)*.06;
+
+ const scene=new THREE.Scene();
+ const camera=new THREE.PerspectiveCamera(36,1,.1,100);
+ camera.position.set(0,1.02,6.9);camera.lookAt(0,.68,0);
+
+ /* iluminação quente de estúdio: chave, preenchimento, rim dourada */
+ scene.add(new THREE.HemisphereLight(0xffe9c4,0x1a1016,1.75));
+ const key=new THREE.DirectionalLight(0xffe6b0,3.4);key.position.set(3.2,5.2,5);
+ key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+ key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=4;key.shadow.camera.bottom=-2;
+ key.shadow.bias=-.0004;scene.add(key);
+ const fill=new THREE.PointLight(0xffb37a,26,12);fill.position.set(-3.4,1.6,3.4);scene.add(fill);
+ const rim=new THREE.PointLight(0xffc64c,58,10);rim.position.set(0,3.4,-2.4);scene.add(rim);
+ const rim2=new THREE.PointLight(0xff9d5c,20,8);rim2.position.set(-2.6,2.6,-1.6);scene.add(rim2);
+ const flash=new THREE.PointLight(0xffd66e,0,6);flash.position.set(1.15,1.9,1.4);scene.add(flash);
+
+ const phys=o=>new THREE.MeshPhysicalMaterial(o);
+ const M={
+  gold:phys({color:0xe0aa3e,metalness:.92,roughness:.18,clearcoat:.7,clearcoatRoughness:.25,emissive:0x3a2403,emissiveIntensity:.35}),
+  goldSoft:phys({color:0xf2d184,metalness:.8,roughness:.26,clearcoat:.6,emissive:0x2c1c02,emissiveIntensity:.3}),
+  dress:phys({color:0x171114,metalness:.35,roughness:.3,clearcoat:.95,clearcoatRoughness:.22,sheen:.7,sheenColor:0x8a5a16,emissive:0x120a02,emissiveIntensity:.35}),
+  dressTrim:phys({color:0x241a10,metalness:.55,roughness:.28,clearcoat:.9,clearcoatRoughness:.2}),
+  skin:phys({color:0xd99a6b,roughness:.46,clearcoat:.35,clearcoatRoughness:.55,sheen:.5,sheenColor:0xffc9a0}),
+  skinShadow:phys({color:0xc4834f,roughness:.52,clearcoat:.25,sheen:.4,sheenColor:0xffb98a}),
+  hair:phys({color:0xc9973f,roughness:.32,metalness:.08,clearcoat:.85,clearcoatRoughness:.3,sheen:.8,sheenColor:0xffe6a8}),
+  hairHi:phys({color:0xe8c46a,roughness:.3,metalness:.1,clearcoat:.9,clearcoatRoughness:.26,sheen:.9,sheenColor:0xfff0b8}),
+  hairGold:phys({color:0xf5dc96,roughness:.3,clearcoat:.9,sheen:1,sheenColor:0xfff6cc}),
+  white:phys({color:0xfff6e8,roughness:.22,clearcoat:.8}),
+  iris:phys({color:0x5a2e10,roughness:.16,clearcoat:1}),
+  dark:phys({color:0x140b07,roughness:.35,clearcoat:.5}),
+  lash:phys({color:0x0d0603,roughness:.4}),
+  shadow:phys({color:0x7a4a22,roughness:.55,transparent:true,opacity:.55}),
+  lips:phys({color:0xb8323e,roughness:.28,clearcoat:.95,clearcoatRoughness:.18,sheen:.6,sheenColor:0xff7a7a}),
+  lipHi:phys({color:0xd6545e,roughness:.24,clearcoat:1}),
+  blush:phys({color:0xe07a5a,roughness:.75,transparent:true,opacity:.42}),
+  nail:phys({color:0xc22e3c,roughness:.2,clearcoat:1}),
+  shoe:phys({color:0x120d10,metalness:.4,roughness:.24,clearcoat:1,clearcoatRoughness:.16})
+ };
+ const sph=(p,m,x,y,z,sx,sy,sz,seg=36)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.round(seg*.72)),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;p.add(o);return o;};
+ const cap=(p,m,x,y,z,r,len)=>{const o=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,20),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o;};
+ const tor=(p,m,x,y,z,r,tube,arc)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(r,tube,12,72,arc||Math.PI*2),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o;};
+ /* membro afilado (coxa, panturrilha, braço): lathe suave de cima pra baixo */
+ const limb=(p,m,x,y,z,profile)=>{
+  const pts=profile.map(q=>new THREE.Vector2(Math.max(q[0],.001),q[1]));
+  const o=new THREE.Mesh(new THREE.LatheGeometry(pts,36),m);
+  o.position.set(x,y,z);o.castShadow=true;p.add(o);return o;
+ };
+ /* mecha de cabelo ondulada: tubo seguindo uma curva */
+ const strand=(p,m,points,radius)=>{
+  const curve=new THREE.CatmullRomCurve3(points.map(q=>new THREE.Vector3(q[0],q[1],q[2])));
+  const o=new THREE.Mesh(new THREE.TubeGeometry(curve,28,radius,9,false),m);
+  o.castShadow=true;p.add(o);return o;
+ };
+
+ const char=new THREE.Group();char.position.y=-1.46;scene.add(char);
+
+ /* chão: sombra suave, brilho e anel dourado */
+ const ground=new THREE.Mesh(new THREE.CircleGeometry(2.5,56),new THREE.ShadowMaterial({opacity:.4}));
+ ground.rotation.x=-Math.PI/2;ground.position.y=-1.47;ground.receiveShadow=true;scene.add(ground);
+ const cnv=document.createElement('canvas');cnv.width=cnv.height=256;
+ const ctx=cnv.getContext('2d');const grd=ctx.createRadialGradient(128,128,8,128,128,128);
+ grd.addColorStop(0,'rgba(255,214,110,.6)');grd.addColorStop(.45,'rgba(217,168,61,.22)');grd.addColorStop(1,'rgba(217,168,61,0)');
+ ctx.fillStyle=grd;ctx.fillRect(0,0,256,256);
+ const glow=new THREE.Mesh(new THREE.CircleGeometry(1.6,56),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cnv),transparent:true,depthWrite:false}));
+ glow.rotation.x=-Math.PI/2;glow.position.y=-1.46;scene.add(glow);
+ const floorRing=tor(scene,M.goldSoft,0,-1.45,0,1.14,.014);floorRing.rotation.x=Math.PI/2;
+ const floorRing2=tor(scene,M.gold,0,-1.45,0,1.34,.007);floorRing2.rotation.x=Math.PI/2;
+
+ /* halo dourado atrás dela */
+ const halo=tor(char,new THREE.MeshBasicMaterial({color:0xd8ab4a,transparent:true,opacity:.5}),0,2.02,-.9,1.52,.014);
+ const halo2=tor(char,new THREE.MeshBasicMaterial({color:0x9a6c1e,transparent:true,opacity:.34}),0,2.02,-1.0,1.74,.008);
+
+ /* ===== PERNAS à mostra + salto alto =====
+    Postura confiante: uma perna reta, outra levemente cruzada à frente. */
+ function perna(side,cruzada){
+  const hip=new THREE.Group();hip.position.set(side*.155,1.38,0);char.add(hip);
+  /* coxa com curva */
+  const thigh=limb(hip,M.skin,0,0,0,[[.001,-.62],[.075,-.58],[.105,-.4],[.128,-.18],[.138,0],[.12,.1]]);
+  thigh.scale.z=.88;
+  const knee=new THREE.Group();knee.position.set(0,-.62,0);hip.add(knee);
+  sph(knee,M.skin,0,0,.01,.082,.09,.082);
+  /* panturrilha definida afinando pro tornozelo */
+  const calf=limb(knee,M.skin,0,0,0,[[.001,-.6],[.042,-.56],[.055,-.4],[.088,-.18],[.095,-.04],[.08,.04]]);
+  calf.scale.z=.9;
+  sph(knee,M.skinShadow,0,-.18,-.045,.07,.13,.055);            /* batata da perna */
+  const ankle=new THREE.Group();ankle.position.set(0,-.6,0);knee.add(ankle);
+  tor(ankle,M.gold,0,.03,0,.052,.011).rotation.x=Math.PI/2;   /* tornozeleira */
+  /* pé em salto: dorso inclinado, dedos, salto agulha dourado */
+  const foot=new THREE.Group();foot.position.set(0,-.045,.01);ankle.add(foot);
+  const shoeTop=sph(foot,M.shoe,0,-.015,.075,.062,.042,.145);shoeTop.rotation.x=.42;
+  sph(foot,M.skin,0,.012,.045,.055,.035,.09).rotation.x=.42;   /* dorso do pé */
+  [-.032,-.011,.011,.03].forEach((dx,i)=>sph(foot,M.skin,dx,-.055,.185-Math.abs(dx)*.35,.016,.014,.03,18));
+  [-.032,-.011,.011,.03].forEach(dx=>sph(foot,M.nail,dx,-.048,.208-Math.abs(dx)*.35,.011,.007,.012,14));
+  const heel=cap(foot,M.gold,0,-.075,-.055,.016,.11);heel.rotation.x=.12;
+  tor(foot,M.gold,0,-.04,.135,.058,.009,Math.PI).rotation.set(.5,0,Math.PI); /* tira dourada */
+  if(cruzada){hip.rotation.z=side*-.09;hip.rotation.x=-.07;knee.rotation.x=.1;ankle.rotation.x=-.03;hip.position.z=.05;}
+  else{hip.rotation.z=side*.035;knee.rotation.x=.02;}
+  return hip;
+ }
+ perna(-1,false);perna(1,true);
+
+ /* ===== VESTIDO curto e justo: quadril, cintura fina, busto ===== */
+ const dressPts=[
+  [.001,0],[.3,0],[.375,.05],[.4,.16],[.395,.3],[.355,.46],[.285,.62],
+  [.245,.74],[.255,.86],[.3,.98],[.325,1.08],[.3,1.18],[.235,1.27],[.14,1.33],[.001,1.35]
+ ].map(p=>new THREE.Vector2(p[0],p[1]));
+ const dress=new THREE.Mesh(new THREE.LatheGeometry(dressPts,56),M.dress);
+ dress.position.y=1.12;dress.scale.set(1,1,.82);dress.castShadow=true;char.add(dress);
+ /* barra curta dourada na coxa + fenda lateral sutil */
+ const hem=tor(char,M.gold,0,1.16,0,.385,.02);hem.rotation.x=Math.PI/2;hem.scale.set(1,.82,1);
+ const hem2=tor(char,M.goldSoft,0,1.22,0,.398,.009);hem2.rotation.x=Math.PI/2;hem2.scale.set(1,.82,1);
+ /* cintura marcada com cinto dourado */
+ const belt=tor(char,M.gold,0,1.88,0,.258,.03);belt.rotation.x=Math.PI/2;belt.scale.set(1,.82,1);
+ sph(char,M.goldSoft,0,1.88,.225,.05,.04,.025);
+ /* faixa diagonal dourada no quadril */
+ const sash=tor(char,M.goldSoft,0,1.6,.01,.365,.026,Math.PI*1.2);
+ sash.rotation.set(Math.PI/2.18,0,2.55);sash.scale.set(1,.85,1);
+
+ /* ===== TORSO: decote elegante, colo, ombros ===== */
+ const torso=new THREE.Group();torso.position.y=2.28;char.add(torso);
+ /* busto sob o vestido */
+ sph(torso,M.dress,-.125,-.1,.1,.135,.145,.12);
+ sph(torso,M.dress,.125,-.1,.1,.135,.145,.12);
+ /* colo à mostra (decote) */
+ const chest=sph(torso,M.skin,0,.02,.085,.21,.2,.15);
+ sph(torso,M.skin,-.11,-.02,.155,.105,.11,.085);
+ sph(torso,M.skin,.11,-.02,.155,.105,.11,.085);
+ /* borda dourada do decote em V */
+ const decoteL=strand(torso,M.gold,[[-.19,.13,.16],[-.1,.02,.235],[0,-.09,.255]],.013);
+ const decoteR=strand(torso,M.gold,[[.19,.13,.16],[.1,.02,.235],[0,-.09,.255]],.013);
+ sph(torso,M.goldSoft,0,-.1,.26,.032,.045,.02);                 /* pingente no decote */
+ /* alças finas douradas */
+ strand(torso,M.gold,[[-.185,.12,.14],[-.21,.26,.02],[-.19,.3,-.12]],.011);
+ strand(torso,M.gold,[[.185,.12,.14],[.21,.26,.02],[.19,.3,-.12]],.011);
+ /* ombros e clavícula */
+ sph(torso,M.skin,-.27,.17,0,.105,.09,.095);
+ sph(torso,M.skin,.27,.17,0,.105,.09,.095);
+ strand(torso,M.skinShadow,[[-.2,.16,.13],[-.08,.19,.17],[0,.185,.175]],.014);
+ strand(torso,M.skinShadow,[[.2,.16,.13],[.08,.19,.17],[0,.185,.175]],.014);
+ /* colar dourado */
+ const necklace=tor(torso,M.gold,0,.17,.13,.145,.011,Math.PI);
+ necklace.rotation.z=Math.PI;necklace.rotation.x=.42;
+ /* pescoço longo */
+ const neck=limb(char,M.skin,0,2.62,0,[[.062,-.14],[.055,-.02],[.06,.1],[.072,.16]]);
+ neck.scale.z=.9;
+
+ /* ===== BRAÇOS finos articulados, mãos com dedos e unhas ===== */
+ function braco(side){
+  const sh=new THREE.Group();sh.position.set(side*.325,2.44,0);char.add(sh);
+  sph(sh,M.skin,0,0,0,.088,.095,.088);
+  const upper=limb(sh,M.skin,0,0,0,[[.001,-.44],[.048,-.4],[.058,-.22],[.072,-.02],[.06,.05]]);
+  upper.scale.z=.92;
+  tor(sh,M.gold,0,-.09,0,.068,.014).rotation.x=Math.PI/2;       /* bracelete no braço */
+  const el=new THREE.Group();el.position.set(0,-.44,0);sh.add(el);
+  sph(el,M.skin,0,0,0,.052,.055,.052);
+  const fore=limb(el,M.skin,0,0,0,[[.001,-.42],[.034,-.38],[.042,-.2],[.055,-.02],[.045,.04]]);
+  fore.scale.z=.92;
+  tor(el,M.gold,0,-.35,0,.042,.011).rotation.x=Math.PI/2;       /* pulseira */
+  tor(el,M.goldSoft,0,-.385,0,.04,.008).rotation.x=Math.PI/2;
+  const hand=new THREE.Group();hand.position.set(0,-.44,.005);el.add(hand);
+  const palm=sph(hand,M.skin,0,-.045,0,.052,.075,.032);
+  /* dedos longos; indicador estendido pra tocar na função */
+  const dedos=[
+   {x:-.036,len:.085,r:.0115,rot:.1},   /* mindinho */
+   {x:-.013,len:.115,r:.0125,rot:.03},  /* anelar */
+   {x:.011,len:.125,r:.013,rot:-.02},   /* médio */
+   {x:.034,len:.135,r:.0125,rot:-.07}   /* indicador */
+  ];
+  const fingerMeshes=dedos.map(d=>{
+   const f=cap(hand,M.skin,d.x,-.105-d.len/2,.004,d.r,d.len);
+   f.rotation.z=d.rot;
+   sph(hand,M.nail,d.x+d.rot*-.06,-.112-d.len,.012,d.r*.78,d.r*.5,.008,14);
+   return f;
+  });
+  const thumb=cap(hand,M.skin,side*-.055,-.055,.02,.014,.075);
+  thumb.rotation.z=side*.75;thumb.rotation.x=-.25;
+  sph(hand,M.nail,side*-.082,-.085,.035,.009,.006,.008,14);
+  sph(hand,M.gold,-.013,-.125,.012,.016,.008,.016,18);          /* anel */
+  sh.rotation.z=side*.16;
+  return {sh,el,hand,side,fingerMeshes};
+ }
+ const armL=braco(-1),armR=braco(1);
+
+ /* ===== CABEÇA: rosto feminino adulto ===== */
+ const head=new THREE.Group();head.position.y=2.94;char.add(head);
+ /* crânio e face oval com mandíbula suave e queixo fino */
+ const skull=sph(head,M.skin,0,.02,0,.245,.3,.235,48);
+ sph(head,M.skin,-.105,-.1,.1,.105,.13,.11);                     /* maçãs do rosto */
+ sph(head,M.skin,.105,-.1,.1,.105,.13,.11);
+ const jaw=sph(head,M.skin,0,-.2,.045,.145,.15,.13);jaw.scale.x=.88;
+ sph(head,M.skin,0,-.315,.075,.055,.05,.05);                     /* queixo */
+ sph(head,M.skin,-.235,-.02,-.01,.04,.07,.035);                  /* orelhas */
+ sph(head,M.skin,.235,-.02,-.01,.04,.07,.035);
+ /* brincos dourados longos */
+ [-1,1].forEach(s=>{
+  sph(head,M.gold,s*.245,-.1,.01,.02,.02,.02,18);
+  strand(head,M.gold,[[s*.245,-.11,.01],[s*.255,-.2,.02],[s*.245,-.29,.015]],.006);
+  sph(head,M.goldSoft,s*.245,-.32,.015,.018,.03,.018,18);
  });
- const targetMouth=estado==='falando'?.02+mouthLevel*.075:.018;
- mouth.scale.y+=(targetMouth-mouth.scale.y)*.25;
- if(Math.sin(t*1.3)>.997)blink=.15;blink=Math.max(0,blink-.025);
- eyes.forEach(eye=>eye.scale.y=.052*(1-blink));halo.rotation.z=Math.sin(t*.2)*.08;
- if(renderer)renderer.render(scene,camera);
+
+ /* olhos grandes amendoados, sombra, cílios, delineado */
+ const eyes=[];
+ [-1,1].forEach(s=>{
+  const eg=new THREE.Group();eg.position.set(s*.093,.035,.205);eg.rotation.y=s*.14;head.add(eg);
+  sph(eg,M.shadow,0,.028,-.012,.062,.045,.02,28);               /* sombra dourada/marrom */
+  const white=sph(eg,M.white,0,0,0,.056,.04,.028,36);white.rotation.z=s*-.06;
+  sph(eg,M.iris,0,.002,.02,.027,.032,.014,32);
+  sph(eg,M.dark,0,.002,.03,.013,.018,.008,24);
+  sph(eg,M.white,-.01,.013,.04,.008,.008,.005,16);              /* brilho */
+  sph(eg,M.white,.012,-.01,.038,.0045,.0045,.004,12);
+  /* delineado gatinho */
+  const liner=strand(eg,M.lash,[[-.052,.012,.018],[-.02,.042,.026],[.025,.045,.024],[.062,.055,.012]],.0075);
+  if(s<0)liner.scale.x=-1;
+  /* cílios superiores */
+  for(let i=0;i<7;i++){
+   const a=-.75+i*.25;
+   const cx=Math.sin(a)*.052,cy=Math.cos(a)*.04;
+   const lash=cap(eg,M.lash,cx,cy+.012,.02,.0035,.026-Math.abs(i-3)*.003);
+   lash.rotation.z=-a*.85;lash.rotation.x=-.35;
+  }
+  /* cílios inferiores discretos */
+  for(let i=0;i<5;i++){
+   const a=-.6+i*.3;
+   const lash=cap(eg,M.lash,Math.sin(a)*.048,-Math.cos(a)*.036-.006,.016,.0025,.012);
+   lash.rotation.z=Math.PI-a*.7;
+  }
+  /* sobrancelha arqueada */
+  const brow=strand(head,M.hair,[[s*.035,.125,.215],[s*.09,.155,.225],[s*.15,.14,.2],[s*.185,.115,.16]],.011);
+  eyes.push(eg);
+ });
+ /* nariz fino */
+ strand(head,M.skinShadow,[[0,.02,.225],[0,-.05,.252],[0,-.1,.245]],.016);
+ sph(head,M.skin,0,-.115,.242,.03,.022,.028,28);
+ sph(head,M.skinShadow,-.026,-.128,.225,.014,.01,.014,18);
+ sph(head,M.skinShadow,.026,-.128,.225,.014,.01,.014,18);
+ /* blush e iluminador */
+ sph(head,M.blush,-.145,-.13,.175,.06,.035,.018,28).rotation.y=-.4;
+ sph(head,M.blush,.145,-.13,.175,.06,.035,.018,28).rotation.y=.4;
+ /* lábios cheios com batom */
+ const mouth=new THREE.Group();mouth.position.set(0,-.205,.205);head.add(mouth);
+ sph(mouth,M.lips,-.028,.014,.005,.034,.02,.024,32);
+ sph(mouth,M.lips,.028,.014,.005,.034,.02,.024,32);
+ sph(mouth,M.lips,0,.02,.008,.02,.016,.022,28);                  /* arco do cupido */
+ const mouthOpen=sph(mouth,M.dark,0,-.006,.006,.04,.008,.02,28);
+ sph(mouth,M.lips,0,-.03,.008,.05,.026,.026,36);                 /* lábio inferior cheio */
+ sph(mouth,M.lipHi,0,-.036,.026,.032,.01,.01,24);                /* brilho do batom */
+
+ /* ===== CABELO longo ondulado com volume ===== */
+ const hairGroup=new THREE.Group();head.add(hairGroup);
+ /* massa principal atrás, caindo até a cintura */
+ const hairBack=sph(hairGroup,M.hair,0,-.42,-.19,.31,.72,.19,44);
+ sph(hairGroup,M.hair,0,.16,-.09,.275,.27,.25,44);
+ sph(hairGroup,M.hairHi,-.1,.3,.02,.19,.15,.17,40);
+ sph(hairGroup,M.hair,.12,.28,0,.2,.16,.17,40);
+ sph(hairGroup,M.hairHi,0,.36,-.06,.2,.13,.18,40);
+ /* franja lateral varrida */
+ strand(hairGroup,M.hairHi,[[-.2,.28,.14],[-.05,.34,.2],[.14,.3,.17],[.22,.2,.12]],.055);
+ strand(hairGroup,M.hair,[[-.22,.22,.12],[-.08,.29,.19],[.1,.27,.18]],.045);
+ /* mechas onduladas laterais e frontais (movimento) */
+ const locks=[];
+ function mecha(side,phase,front){
+  const x0=side*(front?.2:.26),z0=front?.13:-.04;
+  const pts=[];
+  for(let i=0;i<=6;i++){
+   const k=i/6;
+   pts.push([
+    x0+side*Math.sin(k*5.2+phase)*.055+side*k*.05,
+    .22-k*1.28,
+    z0+Math.cos(k*5.2+phase)*.045-k*.05
+   ]);
+  }
+  const m=strand(hairGroup,front?M.hairHi:M.hair,pts,front?.042:.052);
+  m.userData.phase=phase;m.userData.baseX=0;
+  locks.push(m);return m;
+ }
+ mecha(-1,0,true);mecha(1,1.7,true);
+ mecha(-1,2.6,false);mecha(1,4.1,false);
+ mecha(-1,5.3,false);mecha(1,.9,false);
+ /* fios dourados entre as mechas */
+ [-1,1].forEach(s=>{
+  const pts=[];
+  for(let i=0;i<=6;i++){const k=i/6;pts.push([s*.23+s*Math.sin(k*5.8+s)*.05,.2-k*1.2,.05+Math.cos(k*5.8+s)*.04]);}
+  const m=strand(hairGroup,M.hairGold,pts,.016);m.userData.phase=s*2;locks.push(m);
+ });
+ /* tiara dourada fina */
+ const tiara=tor(head,M.gold,0,.27,.03,.255,.013,Math.PI*.98);
+ tiara.rotation.set(-.42,0,Math.PI*.01);
+ sph(head,M.goldSoft,0,.43,.14,.03,.04,.022,24);
+ sph(head,M.gold,-.16,.36,.12,.016,.016,.016,16);
+ sph(head,M.gold,.16,.36,.12,.016,.016,.016,16);
+
+ /* partículas douradas subindo */
+ const N=150,pos=new Float32Array(N*3),seed=[];
+ for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=.75+Math.random()*1.7;
+  pos[i*3]=Math.cos(a)*r;pos[i*3+1]=-1.35+Math.random()*3.9;pos[i*3+2]=Math.sin(a)*r-.45;seed.push(Math.random()*10);}
+ const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const particles=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xf4d98c,size:.034,transparent:true,opacity:.75,depthWrite:false}));
+ scene.add(particles);
+
+ /* ripple dourado do toque */
+ const ripple=tor(scene,new THREE.MeshBasicMaterial({color:0xffd66e,transparent:true,opacity:0}),1.18,1.72,.8,.16,.016);
+ const ripple2=tor(scene,new THREE.MeshBasicMaterial({color:0xffe9ae,transparent:true,opacity:0}),1.18,1.72,.8,.16,.01);
+ const ripple3=tor(scene,new THREE.MeshBasicMaterial({color:0xfff3cf,transparent:true,opacity:0}),1.18,1.72,.8,.16,.007);
+
+ let toqueInicio=-10;
+ const clock=new THREE.Clock();
+ const lerp=(a,b,k)=>a+(b-a)*k;
+ let luz=1,blinkT=2+Math.random()*2,blink=0,gazeT=0,gazeX=0,gazeY=0;
+
+ function animar(){
+  requestAnimationFrame(animar);
+  const t=clock.getElapsedTime();
+  const estado=getEstado();
+  const desligado=estado==='desligado';
+  const ouvindo=estado==='ouvindo',falando=estado==='falando',pensando=estado==='pensando';
+  const tt=t-toqueInicio;
+  const tocando=tt>=0&&tt<1.6;
+  const gesto=estado==='gesto'||tocando;
+
+  luz=lerp(luz,desligado?.34:1,.05);
+  key.intensity=3.4*luz;fill.intensity=26*luz;rim.intensity=58*luz;rim2.intensity=20*luz;
+  renderer.toneMappingExposure=lerp(renderer.toneMappingExposure,desligado?.74:1.28,.05);
+  particles.material.opacity=desligado?.16:.75;
+  halo.material.opacity=(desligado?.12:.42)+(ouvindo?.24*Math.abs(Math.sin(t*2.4)):0);
+  halo.rotation.z=Math.sin(t*.25)*.06;halo2.rotation.z=-Math.sin(t*.18)*.05;
+  const haloScale=1+(ouvindo?.035*Math.sin(t*2.4):0);halo.scale.set(haloScale,haloScale,1);
+
+  /* corpo vivo: respiração, quadril balançando sutil, postura confiante */
+  const energia=desligado?.22:1;
+  torso.scale.y=1+Math.sin(t*1.85)*.016*energia;
+  torso.scale.x=1+Math.sin(t*1.85)*.008*energia;
+  torso.position.y=2.28+Math.sin(t*1.85)*.011*energia;
+  char.rotation.y=Math.sin(t*.42)*.08*energia+(gesto?.2:0);
+  char.rotation.z=Math.sin(t*.6)*.012*energia;                    /* balanço de quadril */
+  char.position.y=-1.46+Math.abs(Math.sin(t*1.85))*.01*energia+(tocando&&tt>.42&&tt<.78?.04:0);
+  dress.rotation.y=Math.sin(t*.42)*.02*energia;
+  locks.forEach((l,i)=>{l.rotation.x=Math.sin(t*1.35+l.userData.phase)*.045*energia;l.rotation.z=Math.cos(t*1.1+l.userData.phase)*.03*energia;});
+  hairBack.rotation.x=Math.sin(t*1.15)*.022*energia;
+  hairGroup.rotation.z=Math.sin(t*.7)*.015*energia;
+
+  /* cabeça, olhar e charme por estado */
+  gazeT-=1/60;
+  if(gazeT<=0){gazeT=1.6+Math.random()*2.4;gazeX=(Math.random()-.5)*.16;gazeY=(Math.random()-.5)*.07;}
+  let hy=gazeX+Math.sin(t*.5)*.05*energia,hz=Math.sin(t*.75)*.025*energia,hx=gazeY;
+  if(ouvindo){hz=.15;hy=.12;hx=-.05;}                             /* cabeça inclinada, atenta */
+  if(pensando){hz=-.17;hx=.1;hy=-.16;}
+  if(falando){hx=Math.sin(t*3.1)*.05+Math.sin(t*1.4)*.02;hy=Math.sin(t*1.05)*.1;hz=Math.sin(t*1.7)*.05;}
+  if(gesto){hy=.4;hx=-.13;hz=-.07;}                               /* olha pra mão e pra função */
+  if(desligado){hx=.2;hz=.05;hy=0;}
+  head.rotation.y=lerp(head.rotation.y,hy,.07);
+  head.rotation.z=lerp(head.rotation.z,hz,.07);
+  head.rotation.x=lerp(head.rotation.x,hx,.07);
+
+  /* piscar lento e boca */
+  blinkT-=1/60;if(blinkT<=0){blink=1;blinkT=2.4+Math.random()*2.8;}
+  blink=Math.max(0,blink-.1);
+  const olhoAberto=desligado?.32:1;
+  eyes.forEach(e=>e.scale.y=Math.max(.07,olhoAberto*(1-blink*.93)));
+  const bocaAlvo=falando?.035+Math.abs(Math.sin(t*9.2))*.06:(ouvindo?.016:.008);
+  mouthOpen.scale.y=lerp(mouthOpen.scale.y,bocaAlvo,.42);
+  mouth.rotation.z=lerp(mouth.rotation.z,falando?Math.sin(t*2.2)*.05:(ouvindo?.06:0),.08);
+
+  /* braços: gestos sensuais sutis; no comando, estende e TOCA */
+  let rSh=.16,rEl=-.18,lSh=-.16,lEl=.18,rHand=0,lHand=0;
+  /* repouso confiante: uma mão perto do quadril */
+  lSh=-.34;lEl=.95;rSh=.22;rEl=-.3;
+  if(ouvindo){rSh=.52;rEl=-2.3;lSh=-.3;lEl=.8;rHand=-.4;}         /* mão perto da orelha */
+  if(pensando){rSh=.48;rEl=-2.55;lSh=-.4;lEl=1.05;}
+  if(falando){                                                    /* gesticula com as duas mãos */
+   rSh=.62+Math.sin(t*2.5)*.24;rEl=-.75+Math.sin(t*3.3)*.32;rHand=Math.sin(t*3.8)*.45;
+   lSh=-.6+Math.cos(t*2.2)*.22;lEl=.78+Math.cos(t*2.9)*.3;lHand=Math.cos(t*3.5)*.45;
+  }
+  if(desligado){rSh=.07;rEl=-.05;lSh=-.07;lEl=.05;}
+  if(tocando){
+   const k=tt<.42?tt/.42:tt<.64?1:1-(tt-.64)/.96;
+   const e=k*k*(3-2*k);
+   rSh=lerp(.3,2.5,e);rEl=lerp(-.4,-.1,e);rHand=lerp(0,-.25,e);
+   lSh=lerp(-.3,-.58,e);lEl=lerp(.8,1.0,e);
+   const rp=tt>=.42&&tt<1.2?(tt-.42)/.78:0;
+   ripple.material.opacity=rp>0?(1-rp)*.95:0;
+   const rs=.5+rp*2.7;ripple.scale.set(rs,rs,1);
+   ripple2.material.opacity=rp>0?(1-rp)*.7:0;
+   const rs2=.3+rp*1.8;ripple2.scale.set(rs2,rs2,1);
+   const rp3=tt>=.55&&tt<1.35?(tt-.55)/.8:0;
+   ripple3.material.opacity=rp3>0?(1-rp3)*.55:0;
+   const rs3=.25+rp3*2.2;ripple3.scale.set(rs3,rs3,1);
+   flash.intensity=tt>=.42&&tt<.82?64*(1-(tt-.42)/.4):0;
+  }else if(gesto){rSh=2.5;rEl=-.1;lSh=-.58;lEl=1.0;ripple.material.opacity=0;ripple2.material.opacity=0;ripple3.material.opacity=0;flash.intensity=0;}
+  else{ripple.material.opacity*=.8;ripple2.material.opacity*=.8;ripple3.material.opacity*=.8;flash.intensity*=.8;}
+  const vel=tocando?.34:.085;
+  armR.sh.rotation.z=lerp(armR.sh.rotation.z,rSh,vel);
+  armR.el.rotation.z=lerp(armR.el.rotation.z,rEl,vel);
+  armL.sh.rotation.z=lerp(armL.sh.rotation.z,lSh,vel);
+  armL.el.rotation.z=lerp(armL.el.rotation.z,lEl,vel);
+  armR.sh.rotation.x=lerp(armR.sh.rotation.x,gesto?-.38:-.06,vel);
+  armL.sh.rotation.x=lerp(armL.sh.rotation.x,-.06,vel);
+  armR.hand.rotation.z=lerp(armR.hand.rotation.z,rHand,vel);
+  armL.hand.rotation.z=lerp(armL.hand.rotation.z,lHand,vel);
+  armR.hand.rotation.x=lerp(armR.hand.rotation.x,falando?Math.sin(t*3)*.3:0,vel);
+  armL.hand.rotation.x=lerp(armL.hand.rotation.x,falando?Math.cos(t*2.7)*.3:0,vel);
+
+  const arr=pGeo.attributes.position.array;
+  for(let i=0;i<N;i++){arr[i*3+1]+=.0016*energia;arr[i*3]+=Math.sin(t+seed[i])*.0006;
+   if(arr[i*3+1]>2.6)arr[i*3+1]=-1.38;}
+  pGeo.attributes.position.needsUpdate=true;
+  glow.material.opacity=desligado?.32:1;
+
+  renderer.render(scene,camera);
+ }
+ function resize(){
+  const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
+  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+ }
+ new ResizeObserver(resize).observe(container);resize();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();});
+ animar();
+ return {tocar(){toqueInicio=clock.getElapsedTime();}};
 }
-function resize(){
- const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
- camera.aspect=w/h;camera.updateProjectionMatrix();if(renderer)renderer.setSize(w,h);
-}
-const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(container);resize();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize();});
-animar();
+
+salve3D=criarSalve3D($('avatar'),()=>speaking?'falando':(estado==='gesto'?'gesto':(listening?(estado==='pensando'?'pensando':'ouvindo'):'desligado')));
 
 /* VOZ NATIVA E CONVERSA LOCAL */
 function stopRecognition(){
+ recAtivo=false;
  if(recognition){try{recognition.onend=null;recognition.abort();}catch(e){}recognition=null;}
 }
 function pararTudo(){
@@ -438,16 +947,20 @@ function falarComVozNativa(text,generation){
   const voice=voices.find(v=>v.lang.toLowerCase()==='pt-br')||voices.find(v=>v.lang.toLowerCase().startsWith('pt'));
   if(voice)utterance.voice=voice;
   utterance.onstart=()=>{if(generation===speechGeneration)setStatus('SALVE! está falando...','falando');};
-  utterance.onend=()=>resolve();
-  utterance.onerror=event=>reject(new Error('A voz nativa falhou: '+(event.error||'erro desconhecido')));
-  try{speechSynthesis.speak(utterance);}catch(error){reject(error);}
+  let encerrado=false;
+  const concluir=fn=>{if(encerrado)return;encerrado=true;clearInterval(vigia);clearTimeout(limite);fn();};
+  const vigia=setInterval(()=>{try{if(speechSynthesis.paused)speechSynthesis.resume();}catch(e){}},4000);
+  const limite=setTimeout(()=>concluir(()=>resolve()),Math.min(60000,4000+text.length*140));
+  utterance.onend=()=>concluir(()=>resolve());
+  utterance.onerror=event=>concluir(()=>reject(new Error('A voz nativa falhou: '+(event.error||'erro desconhecido'))));
+  try{speechSynthesis.speak(utterance);}catch(error){concluir(()=>reject(error));}
  });
 }
 async function speak(text){
  if(!text||!text.trim())return;
  const myGeneration=++speechGeneration;
  speaking=true;processing=true;clearTimeout(restartTimer);stopRecognition();
- setStatus('SALVE! está preparando a voz...','falando');messageEl.textContent='SALVE!: '+text;
+ setStatus('SALVE! está preparando a voz...','falando');mostrarMensagem(text);
  mouthLevel=.35;updateControls();
  try{
   await falarComVozNativa(text,myGeneration);
@@ -456,7 +969,7 @@ async function speak(text){
   console.warn('Voz nativa indisponível:',error);
   if(myGeneration!==speechGeneration)return;
   finishSpeech(myGeneration);
-  messageEl.textContent='SALVE!: '+text+'\n\nA voz não está disponível neste aparelho. Você ainda pode conversar por texto.';
+  mostrarMensagem(text);$('chatForm').classList.remove('escondido');
   setStatus('Voz indisponível.');
  }
 }
@@ -475,11 +988,13 @@ function scheduleRecognition(delay=700){
 async function conversar(text){
  const clean=String(text||'').trim();
  if(!clean||processing||speaking||!usuario)return;
+ const funcaoDetectada=detectarFuncao(clean);
  processing=true;setStatus('Preparando uma resposta gratuita...','pensando');
- messageEl.textContent='Você: '+clean;updateControls();
+ mostrarMensagem('Você: '+clean);updateControls();
  conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
  await salvarMensagem('user',clean);
- const reply=respostaOffline(clean);
+ let reply=respostaOffline(clean);
+ if(funcaoDetectada&&reply.startsWith('Estou no modo gratuito'))reply='Beleza! '+funcaoDetectada.nome+'. '+funcaoDetectada.desc;
  conversation.push({role:'assistant',content:reply});conversation=conversation.slice(-20);
  await salvarMensagem('assistant',reply);
  processing=false;updateControls();
@@ -494,53 +1009,108 @@ $('chatForm').addEventListener('submit',async e=>{
 chatInput.addEventListener('input',updateControls);
 chatInput.addEventListener('keydown',e=>{if(e.key==='Escape'){chatInput.value='';updateControls();}});
 
+let aguardandoComandoAte=0,escutaDesligadaManual=false;
+function iniciarEscutaContinua(){
+ if(!SpeechRecognition||!usuario)return;
+ listening=true;atualizarIndicadorVoz();startRecognition();
+}
 function startRecognition(){
  if(!SpeechRecognition||!listening||speaking||processing||!usuario)return;
  stopRecognition();const rec=new SpeechRecognition();recognition=rec;
- rec.lang='pt-BR';rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=1;
- rec.onstart=()=>{if(listening&&!speaking){setStatus('Estou ouvindo você...','ouvindo');micButton.textContent='DESLIGAR MICROFONE';}};
+ rec.lang='pt-BR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+ rec.onstart=()=>{recAtivo=true;atualizarIndicadorVoz();if(listening&&!speaking){setStatus('Estou ouvindo você. Fala “SALVE, …”.','ouvindo');}};
  rec.onresult=async event=>{
   if(processing||speaking||!listening)return;
-  const result=event.results[event.results.length-1];if(!result||!result[0])return;
-  const original=result[0].transcript.trim();if(!original)return;
+  let parcial='',final='';
+  for(let i=event.resultIndex;i<event.results.length;i++){
+   const trecho=event.results[i][0]?.transcript||'';
+   if(event.results[i].isFinal)final+=trecho;else parcial+=trecho;
+  }
+  const ouvido=(final||parcial).trim();
+  if(ouvido&&/(^|\s)salve(?=\s|$|[,!.?])/i.test(ouvido.toLocaleLowerCase('pt-BR'))){
+   ouvirStatus.textContent='Pode falar…';
+   micWrap.classList.add('ouvindo');
+  }
+  const original=final.trim();if(!original)return;
+  const agora=Date.now();
   const wakePattern=/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/i;
-  if(!wakePattern.test(original.toLocaleLowerCase('pt-BR')))return;
+  const temWake=wakePattern.test(original.toLocaleLowerCase('pt-BR'));
+  if(!temWake&&agora>aguardandoComandoAte)return; /* sem SALVE e fora da janela: ignora, mãos livres */
   const commandText=original.replace(/(^|\s)(salve|gaaiz|gaiz)(?=\s|$|[,!.?])/ig,' ').replace(/[,.!?]/g,' ').trim();
   stopRecognition();
-  if(!commandText){await speak('Opa! Estou aqui. Pode falar!');return;}
+  if(!commandText){
+   aguardandoComandoAte=Date.now()+9000;
+   ouvirStatus.textContent='Pode falar…';
+   await speak('Opa! Estou aqui. Pode falar!');
+   return;
+  }
+  aguardandoComandoAte=0;
   await conversar(commandText);
  };
  rec.onerror=event=>{
-  console.warn('Reconhecimento:',event.error);
+  recAtivo=false;atualizarIndicadorVoz();
+  console.warn('Reconhecimento:',event.error);if(event.error==='network')rec._erroRede=true;
   if(event.error==='not-allowed'||event.error==='service-not-allowed'){
-   listening=false;clearTimeout(restartTimer);micButton.textContent='ATIVAR MICROFONE';
-   setStatus('Permita o acesso ao microfone.');updateControls();
+   listening=false;clearTimeout(restartTimer);
+   setStatus('Permita o acesso ao microfone uma vez.');atualizarIndicadorVoz();updateControls();
   }
  };
- rec.onend=()=>{if(recognition===rec)recognition=null;if(listening&&!speaking&&!processing)scheduleRecognition(900);};
+ rec.onend=()=>{recAtivo=false;atualizarIndicadorVoz();if(recognition===rec)recognition=null;if(listening&&!speaking&&!processing)scheduleRecognition(rec._erroRede?4000:600);};
  try{rec.start();}catch(error){console.warn('Falha ao iniciar microfone:',error);scheduleRecognition(1200);}
 }
+/* Toque é só alternativa discreta: ativa/desativa a escuta contínua. O normal é só falar. */
 micButton.onclick=async()=>{
  if(!SpeechRecognition){setStatus('Reconhecimento de voz indisponível. Use o campo de texto.');return;}
  if(listening){
+  escutaDesligadaManual=true;
   listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;
   if('speechSynthesis'in window)speechSynthesis.cancel();
-  speaking=false;processing=false;mouthLevel=0;micButton.textContent='ATIVAR MICROFONE';
-  setStatus('Microfone desligado.');updateControls();
+  speaking=false;processing=false;mouthLevel=0;
+  setStatus('Escuta pausada. Toque pra voltar a ouvir.');atualizarIndicadorVoz();updateControls();
  }else{
-  await unlockAudio();listening=true;micButton.textContent='DESLIGAR MICROFONE';startRecognition();
+  escutaDesligadaManual=false;await unlockAudio();iniciarEscutaContinua();updateControls();
  }
 };
-testButton.onclick=async()=>{
- if(processing||speaking)return;
- await unlockAudio();
- await speak('Olá! Eu sou a SALVE, sua assistente do Meu Corre. Estou funcionando no modo gratuito, usando os recursos do seu aparelho. Posso ajudar a registrar ganhos, despesas e consultar seu saldo.');
-};
+/* Primeira interação na tela libera áudio/microfone; depois é só falar. */
+document.addEventListener('pointerdown',()=>{if(usuario&&!listening&&!escutaDesligadaManual&&SpeechRecognition){unlockAudio().then(()=>{if(usuario&&!listening&&!escutaDesligadaManual)iniciarEscutaContinua();});}});
 window.addEventListener('beforeunload',()=>{
  clearTimeout(restartTimer);stopRecognition();
  if('speechSynthesis'in window)speechSynthesis.cancel();
  if(audioContext&&audioContext.state!=='closed')audioContext.close();
 });
+</script>
+<!-- Banner de cookies próprio (substitui Cookiebot suspenso) -->
+<style>
+#cookieBanner{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;max-width:520px;margin:auto;background:rgba(16,12,6,.96);border:1px solid #a77d32;border-radius:18px;padding:16px 18px;box-shadow:0 18px 44px rgba(0,0,0,.65),0 0 28px rgba(183,131,39,.28);color:#fff7e8;font-family:Inter,system-ui,Arial,sans-serif;transform:translateY(140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.1)}
+#cookieBanner.mostrar{transform:translateY(0)}
+#cookieBanner h3{color:#f4d98c;font-size:15px;letter-spacing:.06em;margin-bottom:6px}
+#cookieBanner p{font-size:13px;line-height:1.45;color:#e8dcc0;margin-bottom:12px}
+#cookieBanner .cookie-botoes{display:flex;gap:10px}
+#cookieBanner button{flex:1;border-radius:999px;padding:12px 10px;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit}
+#cookieAceitar{border:1px solid #ffd66e;background:linear-gradient(135deg,#f1d17c,#b78327);color:#151008}
+#cookieRecusar{border:1px solid rgba(233,189,89,.5);background:#211b10;color:#e8bd58}
+#cookieBanner button:focus-visible{outline:3px solid #ffe29a;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#cookieBanner{transition:none}}
+</style>
+<div id="cookieBanner" role="dialog" aria-label="Aviso de cookies" aria-live="polite" hidden>
+ <h3>🍪 Cookies na SALVE!</h3>
+ <p>A gente usa cookies pra lembrar seu login e suas preferências e deixar o app funcionando. Você escolhe: aceitar ou recusar — o app funciona dos dois jeitos.</p>
+ <div class="cookie-botoes">
+  <button id="cookieRecusar" type="button">Recusar</button>
+  <button id="cookieAceitar" type="button">Aceitar</button>
+ </div>
+</div>
+<script>
+(function(){
+ var CHAVE='salve-consentimento-cookies';
+ var banner=document.getElementById('cookieBanner');
+ function escolha(){try{return localStorage.getItem(CHAVE);}catch(e){return null;}}
+ function guardar(v){try{localStorage.setItem(CHAVE,v);}catch(e){}document.cookie='salve_consentimento='+v+';max-age='+(180*24*60*60)+';path=/;SameSite=Lax';}
+ function fechar(){banner.classList.remove('mostrar');setTimeout(function(){banner.hidden=true;},480);}
+ if(!escolha()){banner.hidden=false;requestAnimationFrame(function(){requestAnimationFrame(function(){banner.classList.add('mostrar');});});}
+ document.getElementById('cookieAceitar').addEventListener('click',function(){guardar('aceito');fechar();});
+ document.getElementById('cookieRecusar').addEventListener('click',function(){guardar('recusado');fechar();});
+})();
 </script>
 </body>
 </html>
