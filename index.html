@@ -166,6 +166,7 @@ import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuth
 import {getFirestore,doc,setDoc,collection,serverTimestamp,query,orderBy,limit,getDocs} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
 const CHAT_TIMEOUT=120000;
 const MODO_GRATUITO=true;
@@ -552,7 +553,7 @@ function criarSalve3D(container,getEstado){
   r.position.set(.55,1.62,.35);scene.add(r);ripples.push(r);
  }
 
- let mixer=null,acoes={},acaoAtual=null,modelo=null,morphs=[],cabeca=null,maoDir=null;
+ let mixer=null,acoes={},acaoAtual=null,modelo=null,morphs=[],cabeca=null,pescoco=null,olhos=[],maoDir=null,repouso={};
  let toqueInicio=-10,carregou=false;
  const clock=new THREE.Clock();
 
@@ -564,24 +565,32 @@ function criarSalve3D(container,getEstado){
   acaoAtual=nova;
  }
 
- new GLTFLoader().load('/assets/salve.glb',gltf=>{
+ const carregador=new GLTFLoader();carregador.setMeshoptDecoder(MeshoptDecoder);
+ Promise.all([
+  carregador.loadAsync('/assets/salve.glb'),
+  carregador.loadAsync('/assets/salve-anims.glb')
+ ]).then(([gltf,anims])=>{
   modelo=gltf.scene;
-  modelo.position.y=-.04;
   modelo.traverse(o=>{
    if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
     if(o.morphTargetDictionary)morphs.push(o);}
-   if(o.isMesh&&o.material&&o.material.name==='f001_opacity'){
+   if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
     o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
   });
+  modelo.position.y=-.04; /* modelo ja vem em metros, de frente pra camera */
   scene.add(modelo);
-  cabeca=modelo.getObjectByName('mixamorig:Head');
-  maoDir=modelo.getObjectByName('mixamorig:RightHand');
+  cabeca=modelo.getObjectByName('Bip01 Head');
+  pescoco=modelo.getObjectByName('Bip01 Neck');
+  olhos=[modelo.getObjectByName('Bip01 LEye'),modelo.getObjectByName('Bip01 REye')].filter(Boolean);
+  maoDir=modelo.getObjectByName('Bip01 R Hand');
+  /* repouso = olhando pra tela/usuario; guardado pra travar o olhar */
+  for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
   mixer=new THREE.AnimationMixer(modelo);
-  for(const clip of gltf.animations)acoes[clip.name]=mixer.clipAction(clip);
+  for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
   tocarAcao('Idle');
   carregou=true;
   container.classList.remove('sem-webgl');
- },undefined,erro=>{
+ }).catch(erro=>{
   console.warn('Modelo 3D não carregou, fica a foto:',erro);
   container.classList.add('sem-webgl');
  });
@@ -605,7 +614,7 @@ function criarSalve3D(container,getEstado){
 
   if(mixer){
    if(estado!==estadoAnterior){
-    if(falando)tocarAcao(Math.random()<.5?'Talk':'Confident');
+    if(falando)tocarAcao('Talk');
     else if(pensando)tocarAcao('Think');
     else if(gesto)tocarAcao('Wave',false);
     else tocarAcao('Idle');
@@ -613,24 +622,29 @@ function criarSalve3D(container,getEstado){
    }
    mixer.timeScale=desligado?.55:1;
    mixer.update(dt);
-   /* respiração e balanço por cima da animação */
-   if(modelo){modelo.position.y=-.04+Math.sin(t*1.7)*.006*(desligado?.4:1);
-    modelo.rotation.y=Math.sin(t*.45)*.05;}
-   if(cabeca){
-    cabeca.rotation.z+=ouvindo?.13:(desligado?.05:Math.sin(t*.8)*.03);
-    cabeca.rotation.x+=desligado?.16:(ouvindo?-.05:0);
-    cabeca.rotation.y+=ouvindo?.1:Math.sin(t*.6)*.06;
+   /* OLHAR PRA CAMERA: cabeca, pescoco e olhos voltados pro usuario.
+      A animacao nao manda no olhar; so micro-movimento natural e,
+      no toque, uma olhada breve pra mao antes de voltar pra tela. */
+   const olharMao=gesto&&tt>.25&&tt<1.05;
+   const trava=olharMao?.35:.92;
+   for(const o of [pescoco,cabeca,...olhos]){
+    if(o&&repouso[o.uuid])o.quaternion.slerp(repouso[o.uuid],o===cabeca?trava:.96);
    }
+   if(cabeca&&!olharMao){
+    cabeca.rotateZ(ouvindo?.07:(desligado?.03:Math.sin(t*.7)*.012));
+    cabeca.rotateX(desligado?.1:(ouvindo?-.02:Math.sin(t*.9)*.008));
+   }
+   if(modelo)modelo.rotation.y=0;
    /* rosto: pisca, boca falando, sorriso */
    if(t>proximoPiscar){piscando=1;proximoPiscar=t+2.2+Math.random()*2.6;}
    piscando=Math.max(0,piscando-dt*7);
    const pisca=Math.sin(Math.min(1,piscando)*Math.PI);
-   setMorph('eyeBlinkLeft',desligado?.55:pisca);
-   setMorph('eyeBlinkRight',desligado?.55:pisca);
-   setMorph('jawOpen',falando?.12+Math.abs(Math.sin(t*9.5))*.3:0);
-   setMorph('mouthSmileLeft',ouvindo||falando?.45:.25);
-   setMorph('mouthSmileRight',ouvindo||falando?.45:.25);
-   setMorph('browInnerUp',ouvindo?.5:0);
+   setMorph('AK_09_EyeBlinkLeft',desligado?.55:pisca);
+   setMorph('AK_10_EyeBlinkRight',desligado?.55:pisca);
+   setMorph('AK_25_JawOpen',falando?.12+Math.abs(Math.sin(t*9.5))*.3:0);
+   setMorph('AK_44_MouthSmileLeft',ouvindo||falando?.45:.25);
+   setMorph('AK_45_MouthSmileRight',ouvindo||falando?.45:.25);
+   setMorph('AK_03_BrowInnerUp',ouvindo?.5:0);
   }
 
   /* ripple do toque, na altura da mão direita */

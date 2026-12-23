@@ -1,8 +1,12 @@
 # Crédito do modelo 3D da SALVE!
 
-- Personagem: "Emma" da biblioteca Microsoft Rocketbox, via projeto
-  avatar-studio (https://github.com/memoriesrohit/avatar-studio).
-- Licença: MIT (Rocketbox e avatar-studio).
-- Alterações: roupa recolhida para preto/dourado, roupas e animações
-  não usadas removidas, morphs faciais reduzidos, texturas 1024 WebP,
-  quantização de malha. Arquivo final: salve.glb (~2,8 MB).
+- Personagem: "Female_Party_01" (mulher adulta loira, cabelo solto) da
+  biblioteca Microsoft Rocketbox, conversão GLB do projeto
+  rocketbox-threejs (https://github.com/ch-bas/rocketbox-threejs).
+- Animações: biblioteca Microsoft Rocketbox (idle_breathe, talk, listen,
+  wave), mesma conversão.
+- Licença: MIT (Microsoft Rocketbox, Copyright (c) 2020 Microsoft;
+  conversão rocketbox-threejs também MIT).
+- Alterações: roupa recolhida para preto/dourado na textura, animações
+  reduzidas às usadas. Arquivos: salve.glb (~1,5 MB) e
+  salve-anims.glb (~0,14 MB).
