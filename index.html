@@ -66,7 +66,8 @@ footer{text-align:center;color:#9b8a66;font-size:10px;padding:2px}
 #pointer .ring{transform-origin:center;animation:pulse 1.5s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.22);opacity:.45}}
 @media (prefers-reduced-motion:reduce){#pointer{transition:none}#pointer .ring,.mic-wrap.ouvindo .onda{animation:none}}
-#auth{position:fixed;inset:0;background:linear-gradient(rgba(0,0,0,.68),rgba(0,0,0,.86)),url('/assets/salve.webp') center 15%/cover no-repeat;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px}
+#auth{position:fixed;inset:0;background:linear-gradient(rgba(0,0,0,.05) 40%,rgba(0,0,0,.55));z-index:10;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px 22px;pointer-events:none}
+#auth .auth-card{pointer-events:auto}
 .auth-card{width:100%;max-width:380px;background:rgba(20,16,10,.92);border:1px solid #a77d32;border-radius:24px;padding:25px;box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 35px rgba(183,131,39,.25);backdrop-filter:blur(14px)}
 .auth-card h2{color:#edc76c;text-align:center;margin-bottom:8px;letter-spacing:3px}
 .auth-card p{color:#d8c9a8;text-align:center;font-size:13px;margin-bottom:20px}
@@ -124,7 +125,7 @@ footer{display:none}
 .coracao{position:absolute;bottom:210px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
 @keyframes sobeCoracao{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(10deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){#liveBadge .ponto,.coracao{animation:none}}
-#carregando3d{position:absolute;left:50%;transform:translateX(-50%);bottom:238px;z-index:7;width:min(84%,340px);background:rgba(10,7,3,.85);border:1px solid rgba(233,189,89,.55);border-radius:16px;padding:12px 16px;text-align:center;color:#ffeec2;font-size:13px;font-weight:700}
+#carregando3d{position:fixed;left:50%;transform:translateX(-50%);top:82px;z-index:11;width:min(84%,340px);background:rgba(10,7,3,.85);border:1px solid rgba(233,189,89,.55);border-radius:16px;padding:12px 16px;text-align:center;color:#ffeec2;font-size:13px;font-weight:700}
 #carregando3d .barra{height:8px;border-radius:99px;background:rgba(233,189,89,.22);margin-top:9px;overflow:hidden}
 #carregando3d .barra i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#c9973a,#ffd66e);transition:width .3s}
 #carregando3d.pronto{display:none}
@@ -139,13 +140,13 @@ footer{display:none}
 <div id="auth">
  <div class="auth-card">
   <h2>MEU CORRE</h2>
-  <p id="authDescription">Entre para a SALVE!, sua assistente administrativa por voz, cuidar do seu corre.</p>
+  <p id="authDescription">A SALVE! 3D já está aí atrás. Entre pra ela cuidar do seu corre por voz.</p>
   <form id="authForm">
    <label class="sr-only" for="email">Seu e-mail</label>
    <input id="email" type="email" placeholder="Seu e-mail" autocomplete="email" required>
    <label class="sr-only" for="password">Sua senha</label>
    <input id="password" type="password" placeholder="Sua senha" minlength="6" autocomplete="current-password" required>
-   <button id="authSubmit" type="submit">ENTRAR</button>
+   <button id="authSubmit" type="submit" disabled>CONECTANDO…</button>
   </form>
   <button class="secondary" id="toggleAuth" type="button">CRIAR UMA CONTA</button>
   <div id="authError" role="alert"></div>
@@ -190,9 +191,6 @@ footer{display:none}
 <link rel="preload" href="/assets/salve.glb?v=4" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
-import {getFirestore,doc,setDoc,collection,serverTimestamp,query,orderBy,limit,getDocs} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -210,9 +208,30 @@ const firebaseConfig={
  measurementId:"G-PSFXP248LZ"
 };
 
-const firebaseApp=initializeApp(firebaseConfig);
-const auth=getAuth(firebaseApp);
-const db=getFirestore(firebaseApp);
+/* Firebase carrega em segundo plano: se o CDN travar no celular,
+   o 3D (local) aparece mesmo assim, antes e sem login. */
+let auth=null,db=null;const fb={};
+async function iniciarFirebase(){
+ try{
+  const [appM,authM,fsM]=await Promise.all([
+   import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+   import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
+   import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js')
+  ]);
+  Object.assign(fb,authM,fsM);
+  const firebaseApp=appM.initializeApp(firebaseConfig);
+  auth=authM.getAuth(firebaseApp);
+  db=fsM.getFirestore(firebaseApp);
+  registrarAuth();
+  authSubmit.disabled=false;
+  authSubmit.textContent=cadastro?'CRIAR CONTA':'ENTRAR';
+ }catch(e){
+  console.warn('Firebase nao carregou:',e);
+  authError.textContent='Conexão lenta pra entrar. A SALVE! 3D já está aí; confira a internet e toque em ENTRAR de novo.';
+  authSubmit.disabled=false;
+  authSubmit.textContent='ENTRAR';
+ }
+}
 
 let usuario=null,cadastro=false,conversation=[];
 let recognition=null,listening=false,speaking=false,processing=false,recAtivo=false;
@@ -323,20 +342,20 @@ function respostaOffline(texto){
 }
 
 async function sincronizarPendentes(){
- if(!usuario||!navigator.onLine)return;
+ if(!usuario||!db||!navigator.onLine)return;
  const v=lerLocal(),mensagensRestantes=[];
  for(const item of v.pendentes){
   try{
-   await setDoc(doc(db,'usuarios',usuario.uid,'conversas',item.id),{
-    role:item.role,content:item.content,criadoEm:serverTimestamp(),offline:true
+   await fb.setDoc(fb.doc(db,'usuarios',usuario.uid,'conversas',item.id),{
+    role:item.role,content:item.content,criadoEm:fb.serverTimestamp(),offline:true
    });
   }catch(e){mensagensRestantes.push(item);}
  }
  const financeiroRestante=[];
  for(const item of v.financeiroPendentes){
   try{
-   await setDoc(doc(db,'usuarios',usuario.uid,'financeiro',item.id),{
-    tipo:item.tipo,valor:item.valor,descricao:item.descricao||'',data:item.data,sincronizadoEm:serverTimestamp()
+   await fb.setDoc(fb.doc(db,'usuarios',usuario.uid,'financeiro',item.id),{
+    tipo:item.tipo,valor:item.valor,descricao:item.descricao||'',data:item.data,sincronizadoEm:fb.serverTimestamp()
    });
   }catch(e){financeiroRestante.push(item);}
  }
@@ -507,19 +526,21 @@ toggleAuth.onclick=()=>{
  cadastro=!cadastro;
  authSubmit.textContent=cadastro?'CRIAR CONTA':'ENTRAR';
  toggleAuth.textContent=cadastro?'JÁ TENHO CONTA':'CRIAR UMA CONTA';
- $('authDescription').textContent=cadastro?'Crie sua conta e deixe a SALVE! organizar seu corre.':'Entre para a SALVE!, sua assistente administrativa por voz, cuidar do seu corre.';
+ $('authDescription').textContent=cadastro?'Crie sua conta e deixe a SALVE! organizar seu corre.':'A SALVE! 3D já está aí atrás. Entre pra ela cuidar do seu corre por voz.';
  $('password').autocomplete=cadastro?'new-password':'current-password';
  authError.textContent='';
 };
 
 authForm.onsubmit=async e=>{
- e.preventDefault();authError.textContent='';authSubmit.disabled=true;
+ e.preventDefault();authError.textContent='';
+ if(!auth){authError.textContent='Conectando… um instante.';await iniciarFirebase();if(!auth)return;}
+ authSubmit.disabled=true;
  const email=$('email').value.trim(),password=$('password').value;
  try{
   if(cadastro){
-   const result=await createUserWithEmailAndPassword(auth,email,password);
-   await setDoc(doc(db,'usuarios',result.user.uid),{email:result.user.email,criadoEm:serverTimestamp(),perfil:'entregador'});
-  }else await signInWithEmailAndPassword(auth,email,password);
+   const result=await fb.createUserWithEmailAndPassword(auth,email,password);
+   await fb.setDoc(fb.doc(db,'usuarios',result.user.uid),{email:result.user.email,criadoEm:fb.serverTimestamp(),perfil:'entregador'});
+  }else await fb.signInWithEmailAndPassword(auth,email,password);
  }catch(error){
   console.error('Autenticação:',error);
   const errors={
@@ -531,7 +552,8 @@ authForm.onsubmit=async e=>{
  }finally{authSubmit.disabled=false;}
 };
 
-onAuthStateChanged(auth,async user=>{
+function registrarAuth(){
+fb.onAuthStateChanged(auth,async user=>{
  usuario=user;
  if(user){
   authScreen.classList.add('hidden');
@@ -554,8 +576,9 @@ onAuthStateChanged(auth,async user=>{
  }
  updateControls();
 });
+}
 
-$('logout').onclick=async()=>{pararTudo();await signOut(auth);};
+$('logout').onclick=async()=>{pararTudo();await fb.signOut(auth);};
 
 async function salvarMensagem(role,content){
  if(!usuario)return;
@@ -565,12 +588,12 @@ async function salvarMensagem(role,content){
 
 async function carregarHistorico(){
  if(!usuario)return;
- if(!navigator.onLine){
+ if(!navigator.onLine||!db){
   conversation=lerLocal().mensagens.slice(-20).map(x=>({role:x.role,content:x.content}));return;
  }
  try{
-  const q=query(collection(db,'usuarios',usuario.uid,'conversas'),orderBy('criadoEm','desc'),limit(20));
-  const result=await Promise.race([getDocs(q),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
+  const q=fb.query(fb.collection(db,'usuarios',usuario.uid,'conversas'),fb.orderBy('criadoEm','desc'),fb.limit(20));
+  const result=await Promise.race([fb.getDocs(q),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),6000))]);
   conversation=result.docs.reverse().map(item=>{const d=item.data();return {role:d.role,content:d.content};})
    .filter(item=>['user','assistant'].includes(item.role)&&typeof item.content==='string'&&item.content.trim()).slice(-20);
   if(!conversation.length)conversation=lerLocal().mensagens.slice(-20).map(x=>({role:x.role,content:x.content}));
@@ -895,6 +918,7 @@ function criarSalve3D(container,getEstado){
 }
 
 salve3D=criarSalve3D($('avatar'),()=>speaking?'falando':(estado==='gesto'?'gesto':(listening?(estado==='pensando'?'pensando':'ouvindo'):'desligado')));
+iniciarFirebase(); /* 3D primeiro, login em segundo plano */
 
 /* GEMINI LIVE: conversa ao vivo de verdade, com reserva local se a cota cair */
 function geminiConectado(){return Boolean(geminiLive.connected&&geminiLive.setup&&geminiLive.ws?.readyState===WebSocket.OPEN);}
