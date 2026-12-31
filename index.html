@@ -125,13 +125,13 @@ footer{display:none}
 .coracao{position:absolute;bottom:160px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
 @keyframes sobeCoracao{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(10deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){#liveBadge .ponto,.coracao{animation:none}}
-#carregando3d{position:fixed;left:50%;transform:translateX(-50%);top:82px;z-index:11;width:min(84%,340px);background:rgba(10,7,3,.85);border:1px solid rgba(233,189,89,.55);border-radius:16px;padding:12px 16px;text-align:center;color:#ffeec2;font-size:13px;font-weight:700}
-#carregando3d .barra{height:8px;border-radius:99px;background:rgba(233,189,89,.22);margin-top:9px;overflow:hidden}
+#carregando3d{position:fixed;left:12px;bottom:118px;z-index:11;width:min(52%,210px);background:rgba(10,7,3,.78);border:1px solid rgba(233,189,89,.45);border-radius:12px;padding:7px 10px;color:#ffeec2;font-size:11px;font-weight:700}
+#carregando3d .barra{height:5px;border-radius:99px;background:rgba(233,189,89,.22);margin-top:9px;overflow:hidden}
 #carregando3d .barra i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#c9973a,#ffd66e);transition:width .3s}
 #carregando3d.pronto{display:none}
 #carregando3d.erro{border-color:#ff9d7a;color:#ffe2d6}
-#erro3d{margin-top:8px;font-size:12px;line-height:1.4;color:#ffd7c7}
-#tentar3d{margin-top:10px;padding:9px 16px;font-size:12px}
+#erro3d{margin-top:5px;font-size:10px;line-height:1.35;color:#ffd7c7;word-break:break-word}
+#tentar3d{display:none}
 #avatar canvas{z-index:1}
 @keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
@@ -613,7 +613,7 @@ function criarSalve3D(container,getEstado){
  const cargaTexto=document.getElementById('carga3dTexto');
  const cargaPct=document.getElementById('carga3dPct'),cargaBarra=document.getElementById('carga3dBarra');
  const erroEl=document.getElementById('erro3d'),tentarEl=document.getElementById('tentar3d');
- let cargaOculta=false; /* fallback: barra sumiu, nao reaparece sozinha */
+ let cargaOculta=false,carregou=false; /* fallback: barra some, foto fica */
  function progresso3d(pct,texto){
   if(!cargaEl||cargaOculta)return;
   cargaEl.classList.remove('pronto','erro');
@@ -628,40 +628,49 @@ function criarSalve3D(container,getEstado){
   cargaOculta=true;
   if(cargaEl)cargaEl.classList.add('pronto');
  }
+ let ultimoErro3d='';
+ function registrarErro3d(etapa,erro){
+  ultimoErro3d=etapa+': '+String((erro&&erro.message)||erro||'erro desconhecido').slice(0,160);
+  console.warn('SALVE! 3D ['+etapa+']',erro);
+  try{localStorage.setItem('salve3dErro',ultimoErro3d+' | '+new Date().toISOString());}catch(e){}
+ }
  function mostrarErro3d(mensagem,aoTentar){
+  /* Erro de 3D NUNCA cobre a tela: foto + voz seguem, aviso pequeno
+     no canto e retry automatico em segundo plano (sem botao). */
   cargaOculta=false;
-  container.classList.remove('modelo-pronto','carregando');
-  container.classList.add('sem-webgl');
+  container.classList.remove('carregando');
+  if(!carregou)container.classList.add('sem-webgl');
   if(!cargaEl)return;
   cargaEl.classList.remove('pronto');cargaEl.classList.add('erro');
-  if(cargaTexto)cargaTexto.textContent='A SALVE! 3D não entrou.';
+  if(cargaTexto)cargaTexto.textContent='3D em segundo plano…';
   if(cargaPct)cargaPct.textContent='';
   if(cargaBarra)cargaBarra.style.width='100%';
-  if(erroEl){erroEl.textContent=mensagem;erroEl.classList.remove('hidden');}
-  if(tentarEl){
-   tentarEl.classList.remove('hidden');
-   tentarEl.onclick=aoTentar||(()=>location.reload());
-  }
+  if(erroEl){erroEl.textContent=ultimoErro3d||mensagem;erroEl.classList.remove('hidden');}
+  if(tentarEl)tentarEl.classList.add('hidden');
  }
  let renderer=null;
  try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
   if(!renderer.getContext())throw new Error('Contexto WebGL vazio');
  }catch(e){
-  console.warn('WebGL indisponível:',e);
+  registrarErro3d('webgl',e);
   mostrarErro3d('Seu navegador não liberou o 3D agora. Toque em tentar de novo; se continuar, fecha e abre o app.',()=>location.reload());
   return {tocar(){}};
  }
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35)); /* leve pro moto g(20) */
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.2)); /* leve pro moto g(20) */
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.15;
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const aparelhoFraco=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
+ renderer.shadowMap.enabled=!aparelhoFraco;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  container.classList.add('carregando'); /* foto loira só enquanto o 3D carrega */
  container.appendChild(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',event=>{
   event.preventDefault();
-  mostrarErro3d('O 3D perdeu o contexto gráfico do celular. Toque pra tentar de novo.',()=>location.reload());
+  registrarErro3d('contexto-perdido',new Error('webglcontextlost'));
+  carregou=false;
+  mostrarErro3d('O 3D perdeu o contexto gráfico; tentando de novo sozinho.');
+  setTimeout(()=>carregarModelo3D(1),4000);
  });
  progresso3d(2,'Carregando a SALVE! 3D…');
 
@@ -709,7 +718,7 @@ function criarSalve3D(container,getEstado){
  }
 
  let mixer=null,acoes={},acaoAtual=null,modelo=null,morphs=[],cabeca=null,pescoco=null,olhos=[],maoDir=null,repouso={};
- let toqueInicio=-10,carregou=false;
+ let toqueInicio=-10;
  const clock=new THREE.Clock();
 
  function tocarAcao(nome,loop=true){
@@ -760,34 +769,41 @@ function criarSalve3D(container,getEstado){
   cargaOculta=false;
   progresso3d(3,tentativa>1?'Tentando carregar a SALVE! 3D de novo…':'Carregando a SALVE! 3D…');
   armarWatchdog3d(geracao);
-  let baixadoModelo=0,baixadoAnims=0;
-  const TOTAL=609084+138500; /* tamanhos reais, pra barra andar mesmo sem content-length */
-  const aoProgresso=qual=>e=>{
+  const TOTAL=609084; /* so o modelo bloqueia a entrada do 3D */
+  const aoProgresso=e=>{
    if(geracao!==geracaoCarga3d)return;
-   if(qual==='modelo')baixadoModelo=e.loaded;else baixadoAnims=e.loaded;
-   /* 100% só depois do primeiro quadro desenhado: download completo vai até 92%. */
-   progresso3d(Math.min(92,(baixadoModelo+baixadoAnims)/TOTAL*92),'Carregando a SALVE! 3D…');
+   progresso3d(Math.min(92,e.loaded/TOTAL*92),'Carregando a SALVE! 3D…');
   };
-  /* Sequencial (modelo, depois animacoes) pra nao disputar CPU no
-     celular fraco; URL estavel pra retry usar o cache, sem baixar tudo
-     de novo a cada tentativa. */
-  (async()=>{
-   const gltf=await carregador.loadAsync('/assets/salve.glb?v=5',aoProgresso('modelo'));
-   if(geracao!==geracaoCarga3d)return null;
-   const anims=await carregador.loadAsync('/assets/salve-anims.glb?v=5',aoProgresso('anims'));
-   return [gltf,anims];
-  })().then(resultado=>{
-   if(!resultado)return;
-   const [gltf,anims]=resultado;
+  /* Modelo primeiro e aparece assim que monta. Animacoes vem depois,
+     sem bloquear: se falharem, ela fica com movimento procedural
+     (respirar/piscar/olhar) em vez de sumir. URL estavel = cache. */
+  let etapa='modelo';
+  carregador.loadAsync('/assets/salve.glb?v=5',aoProgresso).then(gltf=>{
    if(geracao!==geracaoCarga3d)return;
+   etapa='montar';
    progresso3d(96,'Montando a SALVE! 3D…');
    if(modelo){scene.remove(modelo);modelo=null;}
    morphs=[];acoes={};acaoAtual=null;mixer=null;repouso={};
    modelo=gltf.scene;
-   if(!modelo||!anims.animations?.length)throw new Error('Modelo ou animações vazios');
+   if(!modelo)throw new Error('Modelo vazio');
+   const morphsUsados=['AK_09_EyeBlinkLeft','AK_10_EyeBlinkRight','AK_25_JawOpen','AK_44_MouthSmileLeft','AK_45_MouthSmileRight','AK_03_BrowInnerUp'];
    modelo.traverse(o=>{
-    if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
-     if(o.morphTargetDictionary)morphs.push(o);}
+    if(o.isMesh){o.castShadow=!aparelhoFraco;o.frustumCulled=false;
+     if(o.morphTargetDictionary){
+      /* 67 morph targets pesam na GPU fraca: mantem so os usados. */
+      const geo=o.geometry,dict={},pos=[],nor=[];
+      for(const nome of morphsUsados){
+       const i=o.morphTargetDictionary[nome];
+       if(i!==undefined&&geo.morphAttributes.position?.[i]){
+        dict[nome]=pos.length;pos.push(geo.morphAttributes.position[i]);
+        if(geo.morphAttributes.normal?.[i])nor.push(geo.morphAttributes.normal[i]);
+       }
+      }
+      if(pos.length){geo.morphAttributes.position=pos;
+       if(nor.length===pos.length)geo.morphAttributes.normal=nor;else delete geo.morphAttributes.normal;
+       o.morphTargetDictionary=dict;o.morphTargetInfluences=new Array(pos.length).fill(0);}
+      morphs.push(o);
+     }}
     if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
      o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
    });
@@ -799,47 +815,40 @@ function criarSalve3D(container,getEstado){
    olhos=[modelo.getObjectByName('Bip01 LEye'),modelo.getObjectByName('Bip01 REye')].filter(Boolean);
    maoDir=modelo.getObjectByName('Bip01 R Hand');
    for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
-   mixer=new THREE.AnimationMixer(modelo);
-   for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
-   if(!acoes.Idle)throw new Error('Animação Idle não encontrada');
-   tocarAcao('Idle');
-   progresso3d(99,'SALVE! 3D quase pronta…');
+   etapa='desenhar';
    resize();
    renderer.render(scene,camera);
    if(!renderer.info.render.triangles)throw new Error('Canvas 3D desenhou vazio');
-   let concluiu=false;
-   const concluir=()=>{
-    if(concluiu||geracao!==geracaoCarga3d)return;
-    concluiu=true;
-    clearTimeout(watchdog3d);
-    carregou=true;
-    container.classList.remove('carregando','sem-webgl');
-    container.classList.add('modelo-pronto'); /* troca da foto pro canvas 3D animado */
-    if(!cargaOculta){
-     progresso3d(100,'SALVE! 3D pronta');
-     if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),300);
+   clearTimeout(watchdog3d);
+   carregou=true;
+   container.classList.remove('carregando','sem-webgl');
+   container.classList.add('modelo-pronto'); /* troca da foto pro canvas 3D */
+   ocultarCarga3d();
+   /* Animacoes em segundo plano: nunca derrubam o modelo ja na tela. */
+   carregador.loadAsync('/assets/salve-anims.glb?v=6').then(anims=>{
+    if(geracao!==geracaoCarga3d||!modelo)return;
+    mixer=new THREE.AnimationMixer(modelo);
+    for(const clip of anims.animations)acoes[clip.name]=mixer.clipAction(clip);
+    if(acoes.Idle){
+     /* Talk/Think/Wave derivam do Idle (arquivo original veio sem as
+        rotacoes dessas acoes): ritmo diferente + rosto/olhar no codigo. */
+     const idleClip=anims.animations.find(c=>c.name==='Idle');
+     for(const [nome,ritmo] of [['Talk',1.7],['Think',.55],['Wave',1.25]]){
+      if(!acoes[nome]&&idleClip){acoes[nome]=mixer.clipAction(idleClip.clone());acoes[nome].setEffectiveTimeScale(ritmo);}
+     }
+     tocarAcao('Idle');
     }
-   };
-   requestAnimationFrame(()=>requestAnimationFrame(concluir));
-   setTimeout(concluir,900); /* rAF estrangulado nao trava a barra */
+   }).catch(erro=>registrarErro3d('animacoes',erro));
   }).catch(erro=>{
    if(geracao!==geracaoCarga3d)return;
    clearTimeout(watchdog3d);
-   console.warn('Modelo 3D falhou (tentativa '+tentativa+'):',erro);
+   registrarErro3d(etapa+' tentativa '+tentativa,erro);
    if(modelo){scene.remove(modelo);modelo=null;}
-   if(cargaOculta){
-    /* Barra ja sumiu pelo prazo: mantem a foto limpa, sem loop de retry. */
-    container.classList.remove('carregando','modelo-pronto');
-    container.classList.add('sem-webgl');
-   }else if(tentativa<4){
-    progresso3d(0,'Rede lenta — tentando de novo…');
-    setTimeout(()=>{if(geracao===geracaoCarga3d)carregarModelo3D(tentativa+1);},1500*tentativa);
-   }else{
-    mostrarErro3d('Não consegui baixar ou montar o modelo 3D. A voz continua funcionando; toque pra tentar de novo.',()=>{
-     container.classList.remove('sem-webgl');container.classList.add('carregando');
-     carregarModelo3D(1);
-    });
-   }
+   carregou=false;
+   /* Foto + voz seguem; retry automatico em segundo plano com cache,
+      espacado, sem caixa de erro cobrindo a personagem. */
+   mostrarErro3d('Tentando o 3D de novo em segundo plano.');
+   if(tentativa<8)setTimeout(()=>{if(geracao===geracaoCarga3d)carregarModelo3D(tentativa+1);},Math.min(30000,3000*tentativa));
   });
  }
  carregarModelo3D();
@@ -872,6 +881,8 @@ function criarSalve3D(container,getEstado){
    }
    mixer.timeScale=desligado?.55:1;
    mixer.update(dt);
+  }
+  if(carregou){
    /* OLHAR PRA CAMERA: cabeca, pescoco e olhos voltados pro usuario.
       A animacao nao manda no olhar; so micro-movimento natural e,
       no toque, uma olhada breve pra mao antes de voltar pra tela. */
@@ -922,8 +933,8 @@ function criarSalve3D(container,getEstado){
   catch(erro){
    if(!animar.erroMostrado){
     animar.erroMostrado=true;
-    console.warn('Falha ao desenhar o 3D:',erro);
-    mostrarErro3d('O celular falhou ao desenhar o 3D. A voz continua; toque pra tentar de novo.',()=>location.reload());
+    registrarErro3d('desenhar',erro);
+    mostrarErro3d('O 3D falhou ao desenhar; a voz continua.');
    }
   }
  }
