@@ -246,7 +246,8 @@ let geminiLive={
  connecting:false,connected:false,setup:false,established:false,
  reconnects:0,reconnectTimer:null,sessionTimer:null,idleTimer:null,hiddenTimer:null,
  playbackTime:0,playbackSources:new Set(),inputText:'',outputText:'',
- pendingText:'',manualStop:false,fallback:false,lastActivity:0
+ pendingText:'',manualStop:false,fallback:false,lastActivity:0,
+ saudou:false,contextoEnviado:false,ferramentas:new Map(),ecoAte:0,modeloAtual:'',modeloQueFuncionou:'',tentouModeloFree:false
 };
 const suporteGeminiLive=Boolean(window.WebSocket&&navigator.mediaDevices?.getUserMedia);
 
@@ -306,6 +307,13 @@ function registrarFinanceiro(tipo,valor,descricao=''){
  gravarLocal(v);
 }
 
+let ultimaRespostaPadrao='';
+function escolherVariado(opcoes){
+ const livres=opcoes.filter(o=>o!==ultimaRespostaPadrao);
+ const escolhida=livres[Math.floor(Math.random()*livres.length)]||opcoes[0];
+ ultimaRespostaPadrao=escolhida;
+ return escolhida;
+}
 function respostaOffline(texto){
  const frase=String(texto||'').trim().toLocaleLowerCase('pt-BR');
  const v=lerLocal();
@@ -313,7 +321,10 @@ function respostaOffline(texto){
  const valor=m?Number(m[1].replace(',','.')):NaN;
 
  if(/^(oi|olá|ola|e aí|eai|bom dia|boa tarde|boa noite|salve!?|opa|tudo bem\??)$/.test(frase)){
-  return 'Salve, MC Vilão! Tô ao vivo com você. Fala direto comigo: ganho, despesa ou saldo?';
+  return escolherVariado([
+   'Salve, MC Vilão! Tô aqui com você. Fala aí: ganho, despesa ou saldo?',
+   'E aí, Progresso! Tô na escuta. O que você precisa?',
+   'Salve! Cheguei. Manda o corre que eu organizo.']);
  }
  if(/^(ajuda|ajuda offline|comandos|o que você faz|o que voce faz)$/.test(frase)){
   return 'Na live eu registro ganho e despesa e mostro seu saldo. Fala tipo: ganhei 80, gastei 15 no almoço, ou meu saldo.';
@@ -340,7 +351,11 @@ function respostaOffline(texto){
  if(/(obrigado|valeu|brigado)/.test(frase))return 'Tamo junto, Progresso. 💛 Precisando, é só falar.';
  if(/(quem e voce|quem é você|seu nome)/.test(frase))return 'Sou a SALVE!, sua assistente do corre. Tô aqui ao vivo pra organizar tudo com você.';
  if(/(tchau|fui|vou descansar|boa noite)/.test(frase))return 'Vai descansar, MC Vilão. Eu fico aqui; quando voltar, é só ligar o microfone que a live continua.';
- return 'Tô aqui na live, MC Vilão. Posso anotar ganho, despesa e mostrar saldo. Fala aí o que você precisa.';
+ return escolherVariado([
+  'Tô aqui, MC Vilão. Posso anotar ganho, despesa e mostrar saldo. Fala aí.',
+  'Entendi, Progresso. Quer que eu anote ganho, despesa ou mostre o saldo?',
+  'Beleza. Me fala um valor que eu registro, ou pede o saldo que eu mostro.',
+  'Tô na escuta. Se for dinheiro, fala ganhei ou gastei com o valor que eu anoto na hora.']);
 }
 
 async function sincronizarPendentes(){
@@ -495,8 +510,13 @@ function ehEcoDaPropriaVoz(transcrito){
  const repetidas=palavras.filter(w=>dela.includes(' '+w+' ')).length;
  return repetidas/palavras.length>=.7;
 }
+let fonteVozNatural=null;
+function pararVozNatural(){
+ if(fonteVozNatural){try{fonteVozNatural.onended=null;fonteVozNatural.stop();}catch(e){}fonteVozNatural=null;}
+}
 function interromperFala(){
  speechGeneration++;
+ pararVozNatural();
  if('speechSynthesis'in window)speechSynthesis.cancel();
  if(typeof pararPlaybackGemini==='function')pararPlaybackGemini();
  speaking=false;processing=false;mouthLevel=0;textoFalando='';
@@ -637,18 +657,12 @@ function criarSalve3D(container,getEstado){
   try{localStorage.setItem('salve3dErro',ultimoErro3d+' | '+new Date().toISOString());}catch(e){}
  }
  function mostrarErro3d(mensagem,aoTentar){
-  /* Erro de 3D NUNCA cobre a tela: foto + voz seguem, aviso pequeno
-     no canto e retry automatico em segundo plano (sem botao). */
-  cargaOculta=false;
+  /* Diagnostico tecnico NUNCA aparece na tela dele: fica so em
+     console/localStorage. Foto + voz seguem, retry em segundo plano. */
+  console.warn('SALVE! 3D:',mensagem,ultimoErro3d);
   container.classList.remove('carregando');
   if(!carregou){container.classList.remove('modelo-pronto');container.classList.add('sem-webgl');} /* foto volta */
-  if(!cargaEl)return;
-  cargaEl.classList.remove('pronto');cargaEl.classList.add('erro');
-  if(cargaTexto)cargaTexto.textContent=mensagem||'3D em segundo plano…';
-  if(cargaPct)cargaPct.textContent='';
-  if(cargaBarra)cargaBarra.style.width='100%';
-  if(erroEl){erroEl.textContent=ultimoErro3d||mensagem;erroEl.classList.remove('hidden');}
-  if(tentarEl)tentarEl.classList.add('hidden');
+  ocultarCarga3d();
  }
  let renderer=null;
  try{
@@ -720,6 +734,7 @@ function criarSalve3D(container,getEstado){
  }
 
  let mixer=null,acoes={},acaoAtual=null,modelo=null,morphs=[],cabeca=null,pescoco=null,olhos=[],maoDir=null,repouso={},modeloBaseY=0,ultimaChecagemNaN=0;
+ let bracoEsq=null,bracoDir=null,antebracoEsq=null,antebracoDir=null;
  let toqueInicio=-10;
  const clock=new THREE.Clock();
 
@@ -850,8 +865,10 @@ function criarSalve3D(container,getEstado){
    pescoco=acharOsso('Bip01 Neck');
    olhos=[acharOsso('Bip01 LEye'),acharOsso('Bip01 REye')].filter(Boolean);
    maoDir=acharOsso('Bip01 R Hand');
+   bracoEsq=acharOsso('Bip01 L UpperArm');bracoDir=acharOsso('Bip01 R UpperArm');
+   antebracoEsq=acharOsso('Bip01 L Forearm');antebracoDir=acharOsso('Bip01 R Forearm');
    modeloBaseY=modelo.position.y;
-   for(const o of [cabeca,pescoco,...olhos])if(o)repouso[o.uuid]=o.quaternion.clone();
+   for(const o of [cabeca,pescoco,...olhos,bracoEsq,bracoDir,antebracoEsq,antebracoDir])if(o)repouso[o.uuid]=o.quaternion.clone();
    etapa='desenhar';
    resize();
    renderer.render(scene,camera);
@@ -940,6 +957,33 @@ function criarSalve3D(container,getEstado){
    modelo.position.y=modeloBaseY+Math.sin(t*1.5)*.008;
    modelo.rotation.y=Math.sin(t*.45)*.035;
   }
+  if(carregou&&!mixer){
+   /* Bracos abaixados em pose natural (nada de T-pose de boneca):
+      rotacao local Y medida no modelo real, mao desce pra altura do
+      quadril. Falando, gesticula de leve; gesto, levanta um pouco. */
+   const gestoAmp=falando?.07:(gesto?.16:.018);
+   const base=.70+(gesto?-.22:0);
+   const balancoEsq=Math.sin(t*(falando?2.6:1.1)) *gestoAmp;
+   const balancoDir=Math.sin(t*(falando?2.6:1.1)+1.4)*gestoAmp;
+   const eixoY=new THREE.Vector3(0,1,0);
+   if(bracoEsq&&repouso[bracoEsq.uuid]){
+    bracoEsq.quaternion.copy(repouso[bracoEsq.uuid])
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,base+balancoEsq));
+   }
+   if(bracoDir&&repouso[bracoDir.uuid]){
+    bracoDir.quaternion.copy(repouso[bracoDir.uuid])
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,-(base+balancoDir)));
+   }
+   const dobra=falando?.28+Math.sin(t*3.1)*.08:.16;
+   if(antebracoEsq&&repouso[antebracoEsq.uuid]){
+    antebracoEsq.quaternion.copy(repouso[antebracoEsq.uuid])
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,dobra));
+   }
+   if(antebracoDir&&repouso[antebracoDir.uuid]){
+    antebracoDir.quaternion.copy(repouso[antebracoDir.uuid])
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,-dobra));
+   }
+  }
   if(carregou){
    /* OLHAR PRA CAMERA: cabeca, pescoco e olhos voltados pro usuario.
       A animacao nao manda no olhar; so micro-movimento natural e,
@@ -1012,6 +1056,11 @@ salve3D=criarSalve3D($('avatar'),()=>speaking?'falando':(estado==='gesto'?'gesto
 iniciarFirebase(); /* 3D primeiro, login em segundo plano */
 
 /* GEMINI LIVE: conversa ao vivo de verdade, com reserva local se a cota cair */
+function registrarErroLive(etapa,erro){
+ const msg=etapa+': '+String((erro&&erro.message)||erro||'erro desconhecido').slice(0,200);
+ console.warn('SALVE! Live ['+etapa+']',erro);
+ try{localStorage.setItem('salveLiveErro',msg+' | '+new Date().toISOString());}catch(e){}
+}
 function geminiConectado(){return Boolean(geminiLive.connected&&geminiLive.setup&&geminiLive.ws?.readyState===WebSocket.OPEN);}
 function marcarAtividadeGemini(){
  /* ESCUTA CONTINUA: depois de um toque, ela fica ouvindo sem parar.
@@ -1053,7 +1102,7 @@ function pararGeminiLive(manual=false){
   ws.onopen=null;ws.onmessage=null;ws.onerror=null;ws.onclose=null;
   try{if(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)ws.close(1000,'Live encerrada');}catch(e){}
  }
- if(manual){geminiLive.established=false;geminiLive.reconnects=0;geminiLive.pendingText='';}
+ if(manual){geminiLive.established=false;geminiLive.reconnects=0;geminiLive.pendingText='';geminiLive.saudou=false;geminiLive.contextoEnviado=false;geminiLive.tentouModeloFree=false;geminiLive.modeloQueFuncionou='';}
 }
 function bytesParaBase64(bytes){
  let binario='';
@@ -1104,7 +1153,8 @@ function iniciarCapturaGemini(){
   for(let i=0;i<input.length;i++)energia+=input[i]*input[i];
   const rms=Math.sqrt(energia/input.length);
   const agora=Date.now();
-  const limiar=speaking?0.02:0.0045; /* voz longe/baixa tambem abre a escuta */
+  const eco=(speaking||agora<geminiLive.ecoAte);
+  const limiar=eco?0.055:0.0045; /* ela falando: so voz forte (barge-in de verdade) abre; eco da propria voz nao */
   const bytes=converterParaPcm16(input,audioContext.sampleRate,16000);
   if(rms>=limiar){
    if(!geminiLive.gateOpen){
@@ -1171,6 +1221,7 @@ function tocarAudioGemini(base64){
  atualizarIndicadorVoz();updateControls();
  source.onended=()=>{
   geminiLive.playbackSources.delete(source);
+  geminiLive.ecoAte=Date.now()+350; /* cauda do eco da voz dela */
   if(!geminiLive.playbackSources.size&&!geminiLive.turnoAberto){
    speaking=false;processing=false;mouthLevel=0;textoFalando='';
    if(listening&&geminiConectado())setStatus('Ao vivo com você. Pode falar direto.','ouvindo');
@@ -1186,6 +1237,17 @@ function resumoFinanceiro(){
  return {ganhos,despesas,saldo:ganhos-despesas,moeda:'BRL'};
 }
 function executarFerramentaGemini(chamada){
+ if(chamada?.id&&geminiLive.ferramentas.has(chamada.id)){
+  return geminiLive.ferramentas.get(chamada.id); /* mesma chamada nao registra em dobro */
+ }
+ const resultado=executarFerramentaGeminiReal(chamada);
+ if(chamada?.id){
+  geminiLive.ferramentas.set(chamada.id,resultado);
+  if(geminiLive.ferramentas.size>60)geminiLive.ferramentas.delete(geminiLive.ferramentas.keys().next().value);
+ }
+ return resultado;
+}
+function executarFerramentaGeminiReal(chamada){
  const args=chamada?.args||{};
  if(chamada?.name==='consultar_saldo'){
   mostrarFuncao(FUNCOES.find(f=>f.nome==='Financeiro'),'Consultando seu saldo…');
@@ -1226,12 +1288,20 @@ function finalizarTurnoGemini(){
 }
 function juntarTranscricao(atual,trecho){
  if(!trecho)return atual;
- if(atual&&trecho.startsWith(atual))return trecho;
+ if(!atual)return trecho;
+ if(trecho.startsWith(atual))return trecho; /* cumulativa */
+ if(atual.endsWith(trecho))return atual; /* trecho repetido */
+ const max=Math.min(atual.length,trecho.length);
+ for(let n=max;n>=4;n--){ /* maior sobreposicao sufixo/prefixo */
+  if(atual.slice(-n)===trecho.slice(0,n))return atual+trecho.slice(n);
+ }
  return atual+trecho;
 }
 function enviarContextoGemini(){
- if(!geminiConectado()||!conversation.length)return;
+ if(!geminiConectado()||!conversation.length||geminiLive.contextoEnviado)return;
+ geminiLive.contextoEnviado=true; /* reconexao/renovacao nao reenvia historico */
  let historico=conversation.slice(-6);
+ while(historico.length&&historico[historico.length-1]?.role==='assistant')historico=historico.slice(0,-1);
  const pendente=geminiLive.pendingText;
  if(pendente&&historico[historico.length-1]?.role==='user'&&historico[historico.length-1]?.content===pendente){
   historico=historico.slice(0,-1);
@@ -1244,9 +1314,11 @@ function enviarContextoGemini(){
 function tratarMensagemGemini(mensagem){
  if(mensagem.setupComplete){
   geminiLive.connected=true;geminiLive.setup=true;geminiLive.established=true;geminiLive.reconnects=0;
+  if(geminiLive.modeloAtual)geminiLive.modeloQueFuncionou=geminiLive.modeloAtual;
   iniciarCapturaGemini();
   setStatus('Gemini Live ao vivo. Pode falar direto, MC Vilão.','ouvindo');
-  mostrarMensagem('Tô ao vivo com você, MC Vilão! 💛 Fala direto comigo.');
+  if(!geminiLive.saudou){geminiLive.saudou=true;
+   mostrarMensagem('Tô ao vivo com você, MC Vilão! 💛 Fala direto comigo.');}
   atualizarIndicadorVoz();updateControls();marcarAtividadeGemini();
   enviarContextoGemini();
   clearTimeout(geminiLive.sessionTimer);
@@ -1327,6 +1399,7 @@ function enviarTextoGemini(texto){
  return true;
 }
 async function fallbackParaVozLocal(motivo=''){
+ registrarErroLive('fallback-reserva',new Error(motivo||'live indisponivel'));
  const pendente=geminiLive.pendingText;geminiLive.pendingText='';
  pararGeminiLive(false);
  geminiLive.fallback=true;geminiLive.established=false;
@@ -1351,7 +1424,7 @@ function agendarReconexaoGemini(){
  clearTimeout(geminiLive.reconnectTimer);
  geminiLive.reconnectTimer=setTimeout(()=>{if(listening)iniciarGeminiLive();},900*geminiLive.reconnects);
 }
-async function iniciarGeminiLive(){
+async function iniciarGeminiLive(modeloPreferido=geminiLive.modeloQueFuncionou||''){
  if(!suporteGeminiLive||!usuario||geminiLive.connecting||geminiConectado())return false;
  geminiLive.manualStop=false;geminiLive.fallback=false;
  listening=true;recAtivo=false;
@@ -1369,7 +1442,7 @@ async function iniciarGeminiLive(){
   const resposta=await fetch('/api/gemini-live/token',{
    method:'POST',
    headers:{Authorization:'Bearer '+idToken,'Content-Type':'application/json'},
-   body:'{}'
+   body:JSON.stringify(modeloPreferido?{model:modeloPreferido}:{})
   });
   const dados=await resposta.json().catch(()=>({}));
   if(!resposta.ok||!dados.token||!dados.setup){
@@ -1377,6 +1450,7 @@ async function iniciarGeminiLive(){
    erro.status=resposta.status;
    throw erro;
   }
+  geminiLive.modeloAtual=dados.model||modeloPreferido||'';
   geminiLive.connecting=true;atualizarIndicadorVoz();
   await new Promise((resolve,reject)=>{
    const ws=new WebSocket(dados.websocketUrl+'?access_token='+encodeURIComponent(dados.token));
@@ -1419,8 +1493,17 @@ async function iniciarGeminiLive(){
   geminiLive.connecting=false;atualizarIndicadorVoz();updateControls();
   return true;
  }catch(error){
-  console.warn('Gemini Live:',error);
+  registrarErroLive('conectar '+(geminiLive.modeloAtual||modeloPreferido||'padrao'),error);
   geminiLive.connecting=false;
+  /* gemini-live-1 exige tier pago; projeto free cai aqui. Antes de ir pro
+     reserva, tenta uma vez o modelo free gemini-4-live. */
+  if(listening&&usuario&&!geminiLive.manualStop&&!geminiLive.tentouModeloFree&&
+     geminiLive.modeloAtual!=='gemini-4-live'&&modeloPreferido!=='gemini-4-live'&&
+     error?.name!=='NotAllowedError'&&error?.name!=='SecurityError'){
+   geminiLive.tentouModeloFree=true;
+   pararGeminiLive(false);
+   return iniciarGeminiLive('gemini-4-live');
+  }
   if(!listening||geminiLive.manualStop||!usuario){pararGeminiLive(true);return false;}
   if(error?.name==='NotAllowedError'||error?.name==='SecurityError'){
    const pendente=geminiLive.pendingText;
@@ -1445,6 +1528,7 @@ function stopRecognition(){
 }
 function pararTudo(){
  listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;
+ pararVozNatural();
  if(typeof pararGeminiLive==='function')pararGeminiLive(true);
  if('speechSynthesis'in window)speechSynthesis.cancel();
  speaking=false;processing=false;mouthLevel=0;setStatus('Microfone desligado.');updateControls();
@@ -1470,6 +1554,32 @@ function falarComVozNativa(text,generation){
   try{speechSynthesis.speak(utterance);}catch(error){concluir(()=>reject(error));}
  });
 }
+async function falarComVozNatural(text,generation){
+ /* Modo reserva com voz humana de verdade: /api/voz (gpt-4o-mini-tts,
+    voz feminina coral). speechSynthesis do Android e so ultimo recurso. */
+ await unlockAudio();
+ if(!audioContext)throw new Error('Sem contexto de audio');
+ const resposta=await fetch('/api/voz',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({text})
+ });
+ if(!resposta.ok)throw new Error('Voz natural indisponivel ('+resposta.status+')');
+ const dados=await resposta.arrayBuffer();
+ if(generation!==speechGeneration)return;
+ const buffer=await audioContext.decodeAudioData(dados);
+ if(generation!==speechGeneration)return;
+ await new Promise(resolve=>{
+  const source=audioContext.createBufferSource();
+  source.buffer=buffer;source.connect(audioContext.destination);
+  fonteVozNatural=source;
+  const vigia=setInterval(()=>{ /* boca mexendo enquanto ela fala */
+   mouthLevel=.25+Math.random()*.5;
+   if(generation!==speechGeneration){clearInterval(vigia);pararVozNatural();resolve();}
+  },120);
+  source.onended=()=>{clearInterval(vigia);if(fonteVozNatural===source)fonteVozNatural=null;resolve();};
+  source.start();
+ });
+}
 async function speak(text){
  if(!text||!text.trim())return;
  if(geminiConectado()){enviarTextoGemini(text.trim());return;}
@@ -1479,10 +1589,15 @@ async function speak(text){
  setStatus('SALVE! está preparando a voz...','falando');mostrarMensagem(text);
  mouthLevel=.35;updateControls();
  try{
-  await falarComVozNativa(text,myGeneration);
+  try{await falarComVozNatural(text,myGeneration);}
+  catch(erroNatural){
+   registrarErroLive('voz-natural-reserva',erroNatural);
+   if(myGeneration!==speechGeneration)return;
+   await falarComVozNativa(text,myGeneration); /* ultimo recurso */
+  }
   if(myGeneration===speechGeneration)finishSpeech(myGeneration);
  }catch(error){
-  console.warn('Voz nativa indisponível:',error);
+  console.warn('Voz indisponível:',error);
   if(myGeneration!==speechGeneration)return;
   finishSpeech(myGeneration);
   mostrarMensagem(text);$('chatForm').classList.remove('escondido');
@@ -1539,7 +1654,7 @@ async function conversarLocal(text){
  conversation.push({role:'user',content:clean});conversation=conversation.slice(-20);
  await salvarMensagem('user',clean);
  let reply=respostaOffline(clean);
- if(funcaoDetectada&&reply.startsWith('Tô aqui na live'))reply='Beleza, MC Vilão! '+funcaoDetectada.nome+'. '+funcaoDetectada.desc;
+ if(funcaoDetectada&&reply===ultimaRespostaPadrao)reply='Beleza, MC Vilão! '+funcaoDetectada.nome+'. '+funcaoDetectada.desc;
  if(funcaoDetectada||/registrad|anotad|saldo é/i.test(reply))soltarCoracoes();
  conversation.push({role:'assistant',content:reply});conversation=conversation.slice(-20);
  await salvarMensagem('assistant',reply);
@@ -1626,6 +1741,7 @@ micButton.onclick=async()=>{
  if(listening){
   escutaDesligadaManual=true;
   listening=false;clearTimeout(restartTimer);stopRecognition();speechGeneration++;
+  pararVozNatural();
   pararGeminiLive(true);
   if('speechSynthesis'in window)speechSynthesis.cancel();
   speaking=false;processing=false;mouthLevel=0;

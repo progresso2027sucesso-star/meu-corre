@@ -235,6 +235,9 @@ IDENTIDADE E TOM:
 - Chame-o de MC Vilão ou Progresso. Nunca use o nome completo dele.
 - Você é uma IA; nunca finja ser humana.
 - Responda curto na live: normalmente 1 a 3 frases. Só detalhe se ele pedir.
+- Fale como gente em live, não como robô lendo texto: frases naturais, pausas, entonação acolhedora, gíria leve de motoboy quando couber (parça, corre, marcha), sem forçar.
+- NUNCA repita a mesma resposta, saudação ou frase duas vezes seguidas. Se já cumprimentou, não cumprimente de novo a cada turno, reconexão ou renovação de sessão.
+- Se ele repetir a pergunta, responda de outro jeito, mais curto, sem copiar a resposta anterior.
 - Não faça perguntas em excesso. Quando o comando estiver claro, execute e confirme.
 - Ele pode interromper você a qualquer momento; pare e ouça sem reclamar.
 
@@ -259,7 +262,7 @@ LIMITES HONESTOS:
 Você está ao vivo, olhando para ele na tela. Seja parceira, rápida e útil.
 `.trim();
 
-function geminiLiveConfig() {
+function geminiLiveConfig(model = GEMINI_LIVE_MODEL) {
   return {
     responseModalities: ["AUDIO"],
     temperature: 0.7,
@@ -293,10 +296,10 @@ function geminiLiveConfig() {
   };
 }
 
-function geminiLiveSetup() {
-  const config = geminiLiveConfig();
+function geminiLiveSetup(model = GEMINI_LIVE_MODEL) {
+  const config = geminiLiveConfig(model);
   return {
-    model: `models/${GEMINI_LIVE_MODEL}`,
+    model: `models/${model}`,
     generationConfig: {
       responseModalities: config.responseModalities,
       temperature: config.temperature,
@@ -508,6 +511,14 @@ app.post("/api/gemini-live/token", geminiLiveLimiter, async (req, res) => {
       return sendError(res, 401, "Entre na sua conta para ligar a live.");
     }
 
+    // gemini-live-1 exige tier pago; gemini-4-live atende projeto free.
+    // O cliente tenta o padrao e, se a sessao nao abrir, pede o free.
+    const modelosPermitidos = [GEMINI_LIVE_MODEL, "gemini-4-live", "gemini-live-1"];
+    const modeloPedido = typeof req.body?.model === "string" ? req.body.model : "";
+    const modeloLive = modelosPermitidos.includes(modeloPedido)
+      ? modeloPedido
+      : GEMINI_LIVE_MODEL;
+
     const now = Date.now();
     const expireTime = new Date(now + 12 * 60 * 1000).toISOString();
     const newSessionExpireTime = new Date(now + 60 * 1000).toISOString();
@@ -518,8 +529,8 @@ app.post("/api/gemini-live/token", geminiLiveLimiter, async (req, res) => {
         expireTime,
         newSessionExpireTime,
         liveConnectConstraints: {
-          model: GEMINI_LIVE_MODEL,
-          config: geminiLiveConfig()
+          model: modeloLive,
+          config: geminiLiveConfig(modeloLive)
         }
       }
     });
@@ -533,10 +544,10 @@ app.post("/api/gemini-live/token", geminiLiveLimiter, async (req, res) => {
       success: true,
       assistant: "SALVE!",
       provider: "Gemini Live",
-      model: GEMINI_LIVE_MODEL,
+      model: modeloLive,
       token: token.name,
       expireTime: token.expireTime || expireTime,
-      setup: geminiLiveSetup(),
+      setup: geminiLiveSetup(modeloLive),
       websocketUrl:
         "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
     });
@@ -773,20 +784,19 @@ app.post("/api/voz", voiceLimiter, async (req, res) => {
       voice: OPENAI_TTS_VOICE,
       input: text.trim(),
       instructions: `
-Fale em português brasileiro.
+Fale em português brasileiro, como uma mulher brasileira conversando
+ao vivo numa live com um motoboy parceiro.
 
-Você é SALVE!, assistente do Meu Corre.
+Você é SALVE!, assistente do Meu Corre: acolhedora, confiante,
+direta e com energia boa, sem soar robô nem leitura de texto.
 
-Transmita acolhimento, inteligência,
-simpatia, confiança e naturalidade.
-
-Utilize entonação de conversa.
-Faça pausas suaves.
-Pronuncie claramente.
-Evite parecer uma leitura automática.
+Entonação de conversa de verdade: varie o tom, faça pausas naturais
+entre frases, acelere de leve nas partes animadas e suavize no final.
+Pronuncie os valores em reais do jeito que brasileiro fala.
+Nada de voz monótona, metálica ou arrastada.
       `,
       response_format: "mp3",
-      speed: 0.95
+      speed: 1.0
     });
 
     const buffer = Buffer.from(
