@@ -874,13 +874,17 @@ app.get("/assets/salve.webp", (req, res) => {
 
 // Serve somente o modelo 3D público da assistente SALVE! (GLB).
 app.get(["/assets/salve.glb", "/assets/salve-anims.glb"], (req, res) => {
+  const aceitaGzip = /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+  const arquivo = path.basename(req.path);
   res.set({
     "Content-Type": "model/gltf-binary",
     "Cache-Control": "public, max-age=86400",
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff",
+    "Vary": "Accept-Encoding"
   });
+  if (aceitaGzip && arquivo === "salve.glb") res.set("Content-Encoding", "gzip");
   res.sendFile(
-    path.join(__dirname, "assets", path.basename(req.path)),
+    path.join(__dirname, "assets", arquivo + (aceitaGzip && arquivo === "salve.glb" ? ".gz" : "")),
     error => {
       if (error && !res.headersSent) {
         res.status(404).json({ success: false, error: "Modelo não encontrado." });

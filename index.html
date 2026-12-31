@@ -191,7 +191,7 @@ footer{display:none}
 <div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
-<link rel="preload" href="/assets/salve.glb?v=6" as="fetch" crossorigin>
+<link rel="preload" href="/assets/salve.glb?v=7" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -839,7 +839,7 @@ function criarSalve3D(container,getEstado){
   cargaOculta=false;
   progresso3d(3,tentativa>1?'Tentando carregar a SALVE! 3D de novo…':'Carregando a SALVE! 3D…');
   armarWatchdog3d(geracao);
-  const TOTAL=528964; /* so o modelo bloqueia a entrada do 3D */
+  const TOTAL=1001317; /* bytes gzip do avatar novo */ /* so o modelo bloqueia a entrada do 3D */
   const aoProgresso=e=>{
    if(geracao!==geracaoCarga3d)return;
    progresso3d(Math.min(92,e.loaded/TOTAL*92),'Carregando a SALVE! 3D…');
@@ -848,7 +848,7 @@ function criarSalve3D(container,getEstado){
      sem bloquear: se falharem, ela fica com movimento procedural
      (respirar/piscar/olhar) em vez de sumir. URL estavel = cache. */
   let etapa='modelo';
-  carregador.loadAsync('/assets/salve.glb?v=6',aoProgresso).then(gltf=>{
+  carregador.loadAsync('/assets/salve.glb?v=7',aoProgresso).then(gltf=>{
    if(geracao!==geracaoCarga3d)return;
    etapa='montar';
    progresso3d(96,'Montando a SALVE! 3D…');
@@ -856,7 +856,7 @@ function criarSalve3D(container,getEstado){
    morphs=[];acoes={};acaoAtual=null;mixer=null;repouso={};
    modelo=gltf.scene;
    if(!modelo)throw new Error('Modelo vazio');
-   const morphsUsados=['AK_09_EyeBlinkLeft','AK_10_EyeBlinkRight','AK_25_JawOpen','AK_44_MouthSmileLeft','AK_45_MouthSmileRight','AK_03_BrowInnerUp'];
+   const morphsUsados=['eyeBlinkLeft','eyeBlinkRight','jawOpen','mouthSmileLeft','mouthSmileRight','browInnerUp','aa','oh','ou','E','ih','mouthPucker'];
    modelo.traverse(o=>{
     if(o.isMesh){o.castShadow=!aparelhoFraco;o.frustumCulled=false;
      if(o.morphTargetDictionary){
@@ -885,16 +885,16 @@ function criarSalve3D(container,getEstado){
      if(o.material.map)o.material.map.colorSpace=THREE.SRGBColorSpace;
      o.material.metalness=0;o.material.envMapIntensity=.65;
      o.material.specularIntensity=.65;
-     if(/body/.test(o.material.name)){ /* vestido preto acetinado + pele do corpo */
+     if(/outfit|AvatarBody/.test(o.material.name)){ /* roupa preta acetinada + pele do corpo */
       o.material.roughness=.58;o.material.sheen=.55;
       o.material.sheenColor=new THREE.Color(0xd9a441);o.material.sheenRoughness=.55;
       o.material.clearcoat=.1;o.material.clearcoatRoughness=.65;}
-     if(/head/.test(o.material.name)){ /* rosto de mascote: suave, limpo, expressivo */
+     if(/AvatarHead/.test(o.material.name)){ /* rosto da foto: suave, limpo, expressivo */
       o.material.roughness=.52;o.material.specularIntensity=.6;
       o.material.sheen=.3;o.material.sheenColor=new THREE.Color(0xffd9b0);
       o.material.sheenRoughness=.55;o.material.envMapIntensity=.55;
       if(o.material.normalScale)o.material.normalScale.setScalar(.45);}}
-    if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){ /* cabelo/cilios */
+    if(o.isMesh&&o.material&&/Eyelashes/.test(o.material.name)){ /* cilios */
      o.material.transparent=true;o.material.alphaTest=.18;o.material.depthWrite=false;
      o.material.side=THREE.DoubleSide;o.material.roughness=.62;
      o.material.sheen=.7;o.material.sheenColor=new THREE.Color(0xffe1a0);
@@ -904,12 +904,12 @@ function criarSalve3D(container,getEstado){
    scene.add(modelo);
    enquadrarModelo3D();
    const acharOsso=nome=>modelo.getObjectByName(nome.replace(/ /g,'_'))||modelo.getObjectByName(nome);
-   cabeca=acharOsso('Bip01 Head');
-   pescoco=acharOsso('Bip01 Neck');
-   olhos=[acharOsso('Bip01 LEye'),acharOsso('Bip01 REye')].filter(Boolean);
-   maoDir=acharOsso('Bip01 R Hand');
-   bracoEsq=acharOsso('Bip01 L UpperArm');bracoDir=acharOsso('Bip01 R UpperArm');
-   antebracoEsq=acharOsso('Bip01 L Forearm');antebracoDir=acharOsso('Bip01 R Forearm');
+   cabeca=acharOsso('Head')||acharOsso('Bip01 Head');
+   pescoco=acharOsso('Neck2')||acharOsso('Neck')||acharOsso('Bip01 Neck');
+   olhos=[acharOsso('LeftEye')||acharOsso('Bip01 LEye'),acharOsso('RightEye')||acharOsso('Bip01 REye')].filter(Boolean);
+   maoDir=acharOsso('RightHand')||acharOsso('Bip01 R Hand');
+   bracoEsq=acharOsso('LeftArm')||acharOsso('Bip01 L UpperArm');bracoDir=acharOsso('RightArm')||acharOsso('Bip01 R UpperArm');
+   antebracoEsq=acharOsso('LeftForeArm')||acharOsso('Bip01 L Forearm');antebracoDir=acharOsso('RightForeArm')||acharOsso('Bip01 R Forearm');
    modeloBaseY=modelo.position.y;
    for(const o of [cabeca,pescoco,...olhos,bracoEsq,bracoDir,antebracoEsq,antebracoDir])if(o)repouso[o.uuid]=o.quaternion.clone();
    etapa='desenhar';
@@ -921,27 +921,7 @@ function criarSalve3D(container,getEstado){
    container.classList.remove('carregando','sem-webgl');
    container.classList.add('modelo-pronto'); /* troca da foto pro canvas 3D */
    ocultarCarga3d();
-   /* Animacoes em segundo plano: nunca derrubam o modelo ja na tela. */
-   carregador.loadAsync('/assets/salve-anims.glb?v=6').then(anims=>{
-    if(geracao!==geracaoCarga3d||!modelo)return;
-    const validos=anims.animations.filter(clipValido);
-    if(!validos.length){
-     registrarErro3d('animacoes',new Error('arquivo de animacoes corrompido (NaN); usando movimento procedural'));
-     mostrarErro3d('3D na tela · movimento procedural');
-     return;
-    }
-    mixer=new THREE.AnimationMixer(modelo);
-    for(const clip of validos)acoes[clip.name]=mixer.clipAction(clip);
-    if(acoes.Idle){
-     /* Talk/Think/Wave derivam do Idle (arquivo original veio sem as
-        rotacoes dessas acoes): ritmo diferente + rosto/olhar no codigo. */
-     const idleClip=validos.find(c=>c.name==='Idle');
-     for(const [nome,ritmo] of [['Talk',1.7],['Think',.55],['Wave',1.25]]){
-      if(!acoes[nome]&&idleClip){acoes[nome]=mixer.clipAction(idleClip.clone());acoes[nome].setEffectiveTimeScale(ritmo);}
-     }
-     tocarAcao('Idle');
-    }
-   }).catch(erro=>registrarErro3d('animacoes',erro));
+   /* Avatar novo sem mocap: movimento procedural completo no codigo. */
   }).catch(erro=>{
    if(geracao!==geracaoCarga3d)return;
    clearTimeout(watchdog3d);
@@ -1017,27 +997,30 @@ function criarSalve3D(container,getEstado){
    /* Bracos abaixados em pose natural (nada de T-pose de boneca):
       rotacao local Y medida no modelo real, mao desce pra altura do
       quadril. Falando, gesticula de leve; gesto, levanta um pouco. */
-   const gestoAmp=falando?.11:(gesto?.2:.025);
-   const base=.70+(gesto?-.22:0);
+   /* Eixos medidos no avatar novo (Node): braco abaixa no X local
+      (+1,12 = mao na altura do quadril), antebraco dobra pra frente
+      no Z local (esq +, dir -). */
+   const gestoAmp=falando?.09:(gesto?.16:.02);
+   const base=1.12+(gesto?-.3:0);
    const balancoEsq=Math.sin(t*(falando?2.6:1.1)) *gestoAmp;
    const balancoDir=Math.sin(t*(falando?2.6:1.1)+1.4)*gestoAmp;
-   const eixoY=new THREE.Vector3(0,1,0);
+   const eixoX=new THREE.Vector3(1,0,0),eixoZ=new THREE.Vector3(0,0,1);
    if(bracoEsq&&repouso[bracoEsq.uuid]){
     bracoEsq.quaternion.copy(repouso[bracoEsq.uuid])
-     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,base+balancoEsq));
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoX,base+balancoEsq));
    }
    if(bracoDir&&repouso[bracoDir.uuid]){
     bracoDir.quaternion.copy(repouso[bracoDir.uuid])
-     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,-(base+balancoDir)));
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoX,base+balancoDir));
    }
-   const dobra=falando?.34+Math.sin(t*3.1)*.1:.18;
+   const dobra=falando?.42+Math.sin(t*3.1)*.12:.24;
    if(antebracoEsq&&repouso[antebracoEsq.uuid]){
     antebracoEsq.quaternion.copy(repouso[antebracoEsq.uuid])
-     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,dobra));
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoZ,dobra));
    }
    if(antebracoDir&&repouso[antebracoDir.uuid]){
     antebracoDir.quaternion.copy(repouso[antebracoDir.uuid])
-     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,-dobra));
+     .multiply(new THREE.Quaternion().setFromAxisAngle(eixoZ,-dobra));
    }
   }
   if(carregou){
@@ -1075,16 +1058,17 @@ function criarSalve3D(container,getEstado){
    }
    piscando=Math.max(0,piscando-dt*6.2);
    const pisca=Math.sin(Math.min(1,piscando)*Math.PI);
-   setMorph('AK_09_EyeBlinkLeft',desligado?.5:pisca);
-   setMorph('AK_10_EyeBlinkRight',desligado?.5:pisca*.94);
+   setMorph('eyeBlinkLeft',desligado?.5:pisca);
+   setMorph('eyeBlinkRight',desligado?.5:pisca*.94);
    const bocaAlvo=falando?Math.min(.62,.08+mouthLevel*.55+Math.abs(Math.sin(t*9.5))*.08):0;
    bocaAtual=lerp(bocaAtual,bocaAlvo,falando?.55:.3);
-   setMorph('AK_25_JawOpen',bocaAtual);
+   setMorph('jawOpen',bocaAtual);
+   setMorph('aa',bocaAtual*.7);setMorph('oh',bocaAtual*.35*Math.abs(Math.sin(t*3.7)));
    sorrisoAtual=lerp(sorrisoAtual,ouvindo?.72:(falando?.55:.34),.08);
-   setMorph('AK_44_MouthSmileLeft',sorrisoAtual);
-   setMorph('AK_45_MouthSmileRight',sorrisoAtual*.96);
+   setMorph('mouthSmileLeft',sorrisoAtual);
+   setMorph('mouthSmileRight',sorrisoAtual*.96);
    sobrancelhaAtual=lerp(sobrancelhaAtual,ouvindo?.62:(falando?.25:0),.08);
-   setMorph('AK_03_BrowInnerUp',sobrancelhaAtual);
+   setMorph('browInnerUp',sobrancelhaAtual);
   }
 
   /* ripple do toque, na altura da mão direita */
