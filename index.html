@@ -16,7 +16,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #account{display:flex;align-items:center;gap:8px;font-size:11px;color:#e6d3a3;min-width:0}
 #accountName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
 .stage{position:relative;flex:1;min-height:300px;overflow:hidden;background:#070605}
-#avatar{position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 32%,rgba(122,84,22,.5),transparent 65%),linear-gradient(180deg,#14100a,#070605 70%)}
+#avatar{position:absolute;inset:0;background:radial-gradient(70% 46% at 50% 30%,rgba(255,196,86,.34),rgba(122,84,22,.16) 55%,transparent 72%),radial-gradient(120% 90% at 50% 110%,rgba(201,151,58,.20),transparent 55%),linear-gradient(180deg,#171208,#070605 68%,#030302)}
 /* REGRA DE OURO: a foto da SALVE! fica visivel SEMPRE ate o 3D provar
    pixels na tela; se o 3D falhar/perder contexto, a foto volta. */
 #fotoSalve{position:absolute;inset:0;z-index:0;background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.45)),url('/assets/salve.webp') center 12%/cover no-repeat;opacity:1;transition:opacity .45s}
@@ -190,7 +190,7 @@ footer{display:none}
 <div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
-<link rel="preload" href="/assets/salve.glb?v=5" as="fetch" crossorigin>
+<link rel="preload" href="/assets/salve.glb?v=6" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -676,7 +676,7 @@ function criarSalve3D(container,getEstado){
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.2)); /* leve pro moto g(20) */
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.15;
+ renderer.toneMappingExposure=1.28;
  const aparelhoFraco=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
  renderer.shadowMap.enabled=!aparelhoFraco;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  container.classList.add('carregando'); /* foto loira só enquanto o 3D carrega */
@@ -694,35 +694,37 @@ function criarSalve3D(container,getEstado){
  const camera=new THREE.PerspectiveCamera(34,1,.1,100);
  camera.position.set(0,1.05,3.35);camera.lookAt(0,.92,0);
 
- scene.add(new THREE.HemisphereLight(0xffe9c4,0x1a1016,1.5));
- const key=new THREE.DirectionalLight(0xffe6b0,2.6);key.position.set(2.4,3.6,3.4);
+ scene.add(new THREE.HemisphereLight(0xfff0d0,0x241408,1.65));
+ const key=new THREE.DirectionalLight(0xffe9bd,3.1);key.position.set(1.8,3.4,3.6);
  key.castShadow=true;key.shadow.mapSize.set(512,512);
  key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=3;key.shadow.camera.bottom=-1;
  key.shadow.bias=-.0004;scene.add(key);
- const fill=new THREE.PointLight(0xffb37a,14,10);fill.position.set(-2.4,1.4,2.6);scene.add(fill);
- const rim=new THREE.PointLight(0xffc64c,30,9);rim.position.set(0,2.4,-1.8);scene.add(rim);
+ const fill=new THREE.PointLight(0xffc9a0,16,10);fill.position.set(-2.2,1.7,2.8);scene.add(fill);
+ const rosto=new THREE.PointLight(0xffe4c0,7,6);rosto.position.set(0,1.75,2.1);scene.add(rosto); /* luz de rosto, olho na camera */
+ const rim=new THREE.PointLight(0xffbe45,42,9);rim.position.set(-.6,2.5,-1.9);scene.add(rim);
+ const rim2=new THREE.PointLight(0xffe9a8,18,8);rim2.position.set(1.4,1.9,-1.6);scene.add(rim2);
  const flash=new THREE.PointLight(0xffd66e,0,5);flash.position.set(.7,1.6,1.2);scene.add(flash);
 
  /* halo dourado + chão com brilho + partículas */
  const halo=new THREE.Mesh(new THREE.TorusGeometry(1.02,.008,10,90),
-  new THREE.MeshBasicMaterial({color:0xd8ab4a,transparent:true,opacity:.45}));
+  new THREE.MeshBasicMaterial({color:0xf0c25e,transparent:true,opacity:.65}));
  halo.position.set(0,1.12,-.55);scene.add(halo);
  const halo2=new THREE.Mesh(new THREE.TorusGeometry(1.18,.005,10,90),
-  new THREE.MeshBasicMaterial({color:0x9a6c1e,transparent:true,opacity:.3}));
+  new THREE.MeshBasicMaterial({color:0xc9973a,transparent:true,opacity:.42}));
  halo2.position.set(0,1.12,-.65);scene.add(halo2);
  const chao=new THREE.Mesh(new THREE.CircleGeometry(1.15,48),
-  new THREE.MeshBasicMaterial({color:0x2a1c08,transparent:true,opacity:.85}));
+  new THREE.MeshStandardMaterial({color:0x1c1206,roughness:.32,metalness:.55,transparent:true,opacity:.92}));
  chao.rotation.x=-Math.PI/2;chao.position.y=.001;scene.add(chao);
  const sombra=new THREE.Mesh(new THREE.CircleGeometry(1.15,48),new THREE.ShadowMaterial({opacity:.4}));
  sombra.rotation.x=-Math.PI/2;sombra.position.y=.003;sombra.receiveShadow=true;scene.add(sombra);
  const anelChao=new THREE.Mesh(new THREE.TorusGeometry(.62,.006,8,72),
-  new THREE.MeshBasicMaterial({color:0xe9bd59,transparent:true,opacity:.55}));
+  new THREE.MeshBasicMaterial({color:0xffd66e,transparent:true,opacity:.8}));
  anelChao.rotation.x=Math.PI/2;anelChao.position.y=.006;scene.add(anelChao);
 
- const N=130,pGeo=new THREE.BufferGeometry(),pPos=new Float32Array(N*3),seed=new Float32Array(N);
+ const N=170,pGeo=new THREE.BufferGeometry(),pPos=new Float32Array(N*3),seed=new Float32Array(N);
  for(let i=0;i<N;i++){pPos[i*3]=(Math.random()-.5)*2.6;pPos[i*3+1]=Math.random()*2.1;pPos[i*3+2]=-.7+Math.random()*1.1;seed[i]=Math.random()*10;}
  pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
- const particulas=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffd66e,size:.014,transparent:true,opacity:.75,depthWrite:false}));
+ const particulas=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffd98a,size:.017,transparent:true,opacity:.85,depthWrite:false}));
  scene.add(particulas);
 
  /* ripple dourado do toque na função */
@@ -819,7 +821,7 @@ function criarSalve3D(container,getEstado){
   cargaOculta=false;
   progresso3d(3,tentativa>1?'Tentando carregar a SALVE! 3D de novo…':'Carregando a SALVE! 3D…');
   armarWatchdog3d(geracao);
-  const TOTAL=609084; /* so o modelo bloqueia a entrada do 3D */
+  const TOTAL=528964; /* so o modelo bloqueia a entrada do 3D */
   const aoProgresso=e=>{
    if(geracao!==geracaoCarga3d)return;
    progresso3d(Math.min(92,e.loaded/TOTAL*92),'Carregando a SALVE! 3D…');
@@ -828,7 +830,7 @@ function criarSalve3D(container,getEstado){
      sem bloquear: se falharem, ela fica com movimento procedural
      (respirar/piscar/olhar) em vez de sumir. URL estavel = cache. */
   let etapa='modelo';
-  carregador.loadAsync('/assets/salve.glb?v=5',aoProgresso).then(gltf=>{
+  carregador.loadAsync('/assets/salve.glb?v=6',aoProgresso).then(gltf=>{
    if(geracao!==geracaoCarga3d)return;
    etapa='montar';
    progresso3d(96,'Montando a SALVE! 3D…');
@@ -854,6 +856,10 @@ function criarSalve3D(container,getEstado){
        o.morphTargetDictionary=dict;o.morphTargetInfluences=new Array(pos.length).fill(0);}
       morphs.push(o);
      }}
+    if(o.isMesh&&o.material){
+     if(o.material.map){o.material.map.anisotropy=4;}
+     if(/body/.test(o.material.name)){o.material.roughness=.48;o.material.metalness=.12;} /* vestido preto acetinado */
+     if(/head/.test(o.material.name)){o.material.roughness=.62;}}
     if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
      o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
    });

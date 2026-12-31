@@ -7,8 +7,8 @@
   wave), mesma conversão.
 - Licença: MIT (Microsoft Rocketbox, Copyright (c) 2020 Microsoft;
   conversão rocketbox-threejs também MIT).
-- Alterações: roupa recolhida para preto/dourado na textura, animações
-  reduzidas às usadas. Arquivos: salve.glb (~1,5 MB) e
+- Alterações: roupa repintada na textura para vestido preto acetinado com filete/glitter dourado (2026-12-31, fim do visual "pijama dourado"), rosto/cabelo realçados, animações
+  reduzidas às usadas. Arquivos: salve.glb (~529 KB) e
   salve-anims.glb (~67 KB, só Idle: o arquivo gerado veio com as rotações de Talk/Think/Wave zeradas e foi reparado em 2026-12-31; Talk/Think/Wave derivam do Idle no código).
 
 - Three.js r160 (MIT, licença em assets/vendor/LICENSE), servido pelo próprio app em assets/vendor/ para não depender de CDN.
