@@ -134,7 +134,8 @@ footer{display:none}
 #carregando3d.erro{border-color:#ff9d7a;color:#ffe2d6}
 #erro3d{margin-top:5px;font-size:10px;line-height:1.35;color:#ffd7c7;word-break:break-word}
 #tentar3d{display:none}
-#avatar canvas{z-index:1}
+#avatar canvas{z-index:1;filter:saturate(1.14) contrast(1.045)} /* cores vivas de mascote premium */
+#avatar::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(88% 72% at 50% 42%,transparent 58%,rgba(0,0,0,.42) 100%),linear-gradient(180deg,rgba(0,0,0,.18),transparent 22%,transparent 78%,rgba(0,0,0,.34))}
 @keyframes toqueRipple{0%{opacity:1;box-shadow:0 0 0 0 rgba(255,214,110,.85)}100%{opacity:0;width:150px;height:150px;box-shadow:0 0 0 26px rgba(255,214,110,0)}}
 </style>
 </head>
@@ -666,18 +667,22 @@ function criarSalve3D(container,getEstado){
  }
  let renderer=null;
  try{
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,stencil:false,powerPreference:'high-performance'});
   if(!renderer.getContext())throw new Error('Contexto WebGL vazio');
  }catch(e){
   registrarErro3d('webgl',e);
   mostrarErro3d('Seu navegador não liberou o 3D agora. Toque em tentar de novo; se continuar, fecha e abre o app.',()=>location.reload());
   return {tocar(){}};
  }
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.2)); /* leve pro moto g(20) */
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.28;
  const aparelhoFraco=(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
+ /* Nitidez adaptativa: comeca boa e o loop ajusta pelo FPS real, entao
+    o moto g(20) nao trava e aparelho forte nao fica borrado. */
+ let pixelRatioAtual=Math.min(window.devicePixelRatio||1,aparelhoFraco?1.25:1.6);
+ const pixelRatioMin=aparelhoFraco?.9:1,pixelRatioMax=aparelhoFraco?1.35:1.75;
+ renderer.setPixelRatio(pixelRatioAtual);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping; /* filme, nao plastico estourado */
+ renderer.toneMappingExposure=1.22; /* estilizado limpo e vivo, nao fotorrealista */
  renderer.shadowMap.enabled=!aparelhoFraco;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  container.classList.add('carregando'); /* foto loira só enquanto o 3D carrega */
  container.appendChild(renderer.domElement);
@@ -691,18 +696,31 @@ function criarSalve3D(container,getEstado){
  progresso3d(2,'Carregando a SALVE! 3D…');
 
  const scene=new THREE.Scene();
+ try{ /* estudio virtual minimo: painel quente na frente, ouro atras */
+  const pmrem=new THREE.PMREMGenerator(renderer),env=new THREE.Scene();
+  const painel=(cor,intensidade,x,y,z,w,h)=>{
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(cor).multiplyScalar(intensidade),side:THREE.DoubleSide}));
+   m.position.set(x,y,z);m.lookAt(0,1,0);env.add(m);};
+  painel(0xffe2b8,5,-3,3,4,5,3);   /* janela quente esquerda */
+  painel(0xfff4e0,2.2,3,2,4,3,4);  /* preenchimento suave direita */
+  painel(0xffb84d,6,0,3,-4,6,2);   /* brilho dourado atras */
+  painel(0x2a1a08,1,0,-2,0,8,8);   /* chao escuro */
+  scene.environment=pmrem.fromScene(env,.04).texture;
+  pmrem.dispose();
+ }catch(e){console.warn('Ambiente 3D indisponivel:',e);}
  const camera=new THREE.PerspectiveCamera(34,1,.1,100);
  camera.position.set(0,1.05,3.35);camera.lookAt(0,.92,0);
 
- scene.add(new THREE.HemisphereLight(0xfff0d0,0x241408,1.65));
- const key=new THREE.DirectionalLight(0xffe9bd,3.1);key.position.set(1.8,3.4,3.6);
+ scene.add(new THREE.HemisphereLight(0xfff0d0,0x241408,1.05));
+ const key=new THREE.DirectionalLight(0xffe9bd,2.35);key.position.set(1.8,3.4,3.6);
  key.castShadow=true;key.shadow.mapSize.set(512,512);
  key.shadow.camera.left=-2;key.shadow.camera.right=2;key.shadow.camera.top=3;key.shadow.camera.bottom=-1;
  key.shadow.bias=-.0004;scene.add(key);
- const fill=new THREE.PointLight(0xffc9a0,16,10);fill.position.set(-2.2,1.7,2.8);scene.add(fill);
- const rosto=new THREE.PointLight(0xffe4c0,7,6);rosto.position.set(0,1.75,2.1);scene.add(rosto); /* luz de rosto, olho na camera */
- const rim=new THREE.PointLight(0xffbe45,42,9);rim.position.set(-.6,2.5,-1.9);scene.add(rim);
- const rim2=new THREE.PointLight(0xffe9a8,18,8);rim2.position.set(1.4,1.9,-1.6);scene.add(rim2);
+ const fill=new THREE.PointLight(0xffc9a0,9,10);fill.position.set(-2.2,1.7,2.8);scene.add(fill);
+ const rosto=new THREE.PointLight(0xffe4c0,4.2,6);rosto.position.set(0,1.75,2.1);scene.add(rosto); /* luz de rosto, olho na camera */
+ const rim=new THREE.PointLight(0xffbe45,26,9);rim.position.set(-.6,2.5,-1.9);scene.add(rim);
+ const rim2=new THREE.PointLight(0xffe9a8,11,8);rim2.position.set(1.4,1.9,-1.6);scene.add(rim2);
  const flash=new THREE.PointLight(0xffd66e,0,5);flash.position.set(.7,1.6,1.2);scene.add(flash);
 
  /* halo dourado + chão com brilho + partículas */
@@ -857,11 +875,30 @@ function criarSalve3D(container,getEstado){
       morphs.push(o);
      }}
     if(o.isMesh&&o.material){
-     if(o.material.map){o.material.map.anisotropy=4;}
-     if(/body/.test(o.material.name)){o.material.roughness=.48;o.material.metalness=.12;} /* vestido preto acetinado */
-     if(/head/.test(o.material.name)){o.material.roughness=.62;}}
-    if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){
-     o.material.transparent=true;o.material.alphaTest=.08;o.material.side=THREE.DoubleSide;}
+     /* Fisico com sheen: pele para de parecer plastico de boneca e o
+        vestido ganha acetinado de tecido, sem custo de textura nova. */
+     const fisico=new THREE.MeshPhysicalMaterial();
+     fisico.copy(o.material);o.material=fisico;
+     const maxAniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+     for(const tex of [o.material.map,o.material.normalMap,o.material.roughnessMap]){
+      if(tex)tex.anisotropy=maxAniso;}
+     if(o.material.map)o.material.map.colorSpace=THREE.SRGBColorSpace;
+     o.material.metalness=0;o.material.envMapIntensity=.65;
+     o.material.specularIntensity=.65;
+     if(/body/.test(o.material.name)){ /* vestido preto acetinado + pele do corpo */
+      o.material.roughness=.58;o.material.sheen=.55;
+      o.material.sheenColor=new THREE.Color(0xd9a441);o.material.sheenRoughness=.55;
+      o.material.clearcoat=.1;o.material.clearcoatRoughness=.65;}
+     if(/head/.test(o.material.name)){ /* rosto de mascote: suave, limpo, expressivo */
+      o.material.roughness=.52;o.material.specularIntensity=.6;
+      o.material.sheen=.3;o.material.sheenColor=new THREE.Color(0xffd9b0);
+      o.material.sheenRoughness=.55;o.material.envMapIntensity=.55;
+      if(o.material.normalScale)o.material.normalScale.setScalar(.45);}}
+    if(o.isMesh&&o.material&&/opacity/.test(o.material.name)){ /* cabelo/cilios */
+     o.material.transparent=true;o.material.alphaTest=.18;o.material.depthWrite=false;
+     o.material.side=THREE.DoubleSide;o.material.roughness=.62;
+     o.material.sheen=.7;o.material.sheenColor=new THREE.Color(0xffe1a0);
+     o.material.sheenRoughness=.45;o.material.envMapIntensity=.6;}
    });
    modelo.position.set(0,-.04,0); /* modelo ja vem em metros, de frente pra camera */
    scene.add(modelo);
@@ -927,10 +964,23 @@ function criarSalve3D(container,getEstado){
   }
  }
  let proximoPiscar=2,piscando=0,estadoAnterior='';
+ let bocaAtual=0,sorrisoAtual=.25,sobrancelhaAtual=0;
+ let olharX=0,olharY=0,olharAlvoX=0,olharAlvoY=0,proximoOlhar=1.5;
+ let quadrosFPS=0,tempoFPS=0,ultimoQuadro=performance.now();
 
  function animar(){
   requestAnimationFrame(animar);
-  if(!carregou){clock.getDelta();return;} /* canvas invisivel nao renderiza */
+  if(!carregou){clock.getDelta();ultimoQuadro=performance.now();return;} /* canvas invisivel nao renderiza */
+  { /* ajusta a nitidez pelo FPS real: cai se travar, sobe se sobrar folga */
+   const agora=performance.now();tempoFPS+=agora-ultimoQuadro;ultimoQuadro=agora;
+   if(++quadrosFPS>=90){
+    const media=tempoFPS/quadrosFPS;quadrosFPS=0;tempoFPS=0;
+    let novo=pixelRatioAtual;
+    if(media>24)novo=Math.max(pixelRatioMin,pixelRatioAtual-.12);
+    else if(media<14.5)novo=Math.min(pixelRatioMax,Math.min(window.devicePixelRatio||1,pixelRatioAtual+.1));
+    if(Math.abs(novo-pixelRatioAtual)>.01){pixelRatioAtual=novo;renderer.setPixelRatio(novo);resize();}
+   }
+  }
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
   const estado=getEstado();
   const desligado=estado==='desligado',ouvindo=estado==='ouvindo';
@@ -967,7 +1017,7 @@ function criarSalve3D(container,getEstado){
    /* Bracos abaixados em pose natural (nada de T-pose de boneca):
       rotacao local Y medida no modelo real, mao desce pra altura do
       quadril. Falando, gesticula de leve; gesto, levanta um pouco. */
-   const gestoAmp=falando?.07:(gesto?.16:.018);
+   const gestoAmp=falando?.11:(gesto?.2:.025);
    const base=.70+(gesto?-.22:0);
    const balancoEsq=Math.sin(t*(falando?2.6:1.1)) *gestoAmp;
    const balancoDir=Math.sin(t*(falando?2.6:1.1)+1.4)*gestoAmp;
@@ -980,7 +1030,7 @@ function criarSalve3D(container,getEstado){
     bracoDir.quaternion.copy(repouso[bracoDir.uuid])
      .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,-(base+balancoDir)));
    }
-   const dobra=falando?.28+Math.sin(t*3.1)*.08:.16;
+   const dobra=falando?.34+Math.sin(t*3.1)*.1:.18;
    if(antebracoEsq&&repouso[antebracoEsq.uuid]){
     antebracoEsq.quaternion.copy(repouso[antebracoEsq.uuid])
      .multiply(new THREE.Quaternion().setFromAxisAngle(eixoY,dobra));
@@ -1000,20 +1050,41 @@ function criarSalve3D(container,getEstado){
     if(o&&repouso[o.uuid])o.quaternion.slerp(repouso[o.uuid],o===cabeca?trava:.96);
    }
    if(cabeca&&!olharMao){
-    cabeca.rotateZ(ouvindo?.07:(desligado?.03:Math.sin(t*.7)*.012));
-    cabeca.rotateX(desligado?.1:(ouvindo?-.02+Math.sin(t*2.3)*.028:Math.sin(t*.9)*.008)); /* acena ouvindo, olhando pra ele */
+    cabeca.rotateZ(ouvindo?.1:(desligado?.04:Math.sin(t*.7)*.022+Math.sin(t*.23)*.014)); /* inclinadinha fofa de mascote */
+    cabeca.rotateX(desligado?.1:(ouvindo?-.02+Math.sin(t*2.3)*.028:Math.sin(t*.9)*.01+Math.sin(t*.31)*.006)); /* acena ouvindo, olhando pra ele */
+    cabeca.rotateY(Math.sin(t*.37)*.018); /* micro-movimento, nunca pose congelada */
    }
+   /* olhos vivos: micro-desvios curtos e volta pro contato visual */
+   if(t>proximoOlhar){
+    proximoOlhar=t+1.4+Math.random()*2.4;
+    olharAlvoX=(Math.random()-.5)*.07;olharAlvoY=(Math.random()-.5)*.045;
+    if(Math.random()<.55)setTimeout(()=>{olharAlvoX=0;olharAlvoY=0;},380+Math.random()*420);
+   }
+   olharX=lerp(olharX,olharAlvoX,.16);olharY=lerp(olharY,olharAlvoY,.16);
+   for(const o of olhos){o.rotateY(olharX);o.rotateX(olharY);}
+   /* camera respira de leve, sensacao de live e nao de vitrine */
+   camera.position.x=Math.sin(t*.29)*.018;
+   camera.position.y=1.05+Math.sin(t*.43)*.012;
+   camera.lookAt(0,.92,0);
    if(modelo&&mixer)modelo.rotation.y=0;
    /* rosto: pisca, boca falando, sorriso */
-   if(t>proximoPiscar){piscando=1;proximoPiscar=t+2.2+Math.random()*2.6;}
-   piscando=Math.max(0,piscando-dt*7);
+   if(t>proximoPiscar){
+    piscando=1;
+    /* as vezes pisca duas vezes seguidas, como gente */
+    proximoPiscar=t+(Math.random()<.18?.34:2+Math.random()*3.4);
+   }
+   piscando=Math.max(0,piscando-dt*6.2);
    const pisca=Math.sin(Math.min(1,piscando)*Math.PI);
-   setMorph('AK_09_EyeBlinkLeft',desligado?.55:pisca);
-   setMorph('AK_10_EyeBlinkRight',desligado?.55:pisca);
-   setMorph('AK_25_JawOpen',falando?.12+Math.abs(Math.sin(t*9.5))*.3:0);
-   setMorph('AK_44_MouthSmileLeft',ouvindo?.6:(falando?.45:.25));
-   setMorph('AK_45_MouthSmileRight',ouvindo?.6:(falando?.45:.25));
-   setMorph('AK_03_BrowInnerUp',ouvindo?.5:0);
+   setMorph('AK_09_EyeBlinkLeft',desligado?.5:pisca);
+   setMorph('AK_10_EyeBlinkRight',desligado?.5:pisca*.94);
+   const bocaAlvo=falando?Math.min(.62,.08+mouthLevel*.55+Math.abs(Math.sin(t*9.5))*.08):0;
+   bocaAtual=lerp(bocaAtual,bocaAlvo,falando?.55:.3);
+   setMorph('AK_25_JawOpen',bocaAtual);
+   sorrisoAtual=lerp(sorrisoAtual,ouvindo?.72:(falando?.55:.34),.08);
+   setMorph('AK_44_MouthSmileLeft',sorrisoAtual);
+   setMorph('AK_45_MouthSmileRight',sorrisoAtual*.96);
+   sobrancelhaAtual=lerp(sobrancelhaAtual,ouvindo?.62:(falando?.25:0),.08);
+   setMorph('AK_03_BrowInnerUp',sobrancelhaAtual);
   }
 
   /* ripple do toque, na altura da mão direita */
@@ -1029,8 +1100,8 @@ function criarSalve3D(container,getEstado){
   halo.material.opacity=(desligado?.12:.42)+(ouvindo?.22*Math.abs(Math.sin(t*2.4)):0);
   const hs=1+(ouvindo?.03*Math.sin(t*2.4):0);halo.scale.set(hs,hs,1);
   anelChao.material.opacity=desligado?.2:.55;
-  key.intensity=lerp(key.intensity,desligado?1.1:2.6,.06);
-  rim.intensity=lerp(rim.intensity,desligado?9:30,.06);
+  key.intensity=lerp(key.intensity,desligado?.85:2.25,.06);
+  rim.intensity=lerp(rim.intensity,desligado?6:21,.06);
 
   const arr=pGeo.attributes.position.array;
   for(let i=0;i<N;i++){arr[i*3+1]+=.0016*(desligado?.35:1);arr[i*3]+=Math.sin(t+seed[i])*.0006;
