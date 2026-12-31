@@ -41,13 +41,13 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe29a;outline-offse
 .funcao-grande .nome{display:inline-block;padding:10px 26px;border-radius:999px;border:1px solid #ffd66e;background:rgba(10,8,4,.82);color:#ffe9ae;font-size:clamp(26px,8vw,40px);font-weight:900;letter-spacing:2px;box-shadow:0 0 34px rgba(233,189,89,.55);text-shadow:0 0 18px rgba(255,214,110,.6)}
 .funcao-grande .executando{margin-top:8px;color:#ffeec2;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 2px 12px #000}
 .mic-zone{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 0}
-.mic-wrap{position:relative;width:150px;height:150px;display:grid;place-items:center}
+.mic-wrap{position:relative;width:96px;height:96px;display:grid;place-items:center}
 .mic-wrap .onda{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,214,110,.0);pointer-events:none}
 .mic-wrap.ouvindo .onda{animation:onda 1.8s ease-out infinite}
 .mic-wrap.ouvindo .onda:nth-child(2){animation-delay:.6s}
 .mic-wrap.ouvindo .onda:nth-child(3){animation-delay:1.2s}
 @keyframes onda{0%{transform:scale(.62);border-color:rgba(255,214,110,.85)}100%{transform:scale(1.05);border-color:rgba(255,214,110,0)}}
-#mic{width:132px;height:132px;border-radius:50%;border:2px solid #ffd66e;background:radial-gradient(circle at 35% 30%,#f7dd96,#c9973a 58%,#8a5f17);color:#1a1206;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 40px rgba(233,189,89,.35);transition:transform .25s,box-shadow .25s}
+#mic{width:84px;height:84px;border-radius:50%;border:2px solid #ffd66e;background:radial-gradient(circle at 35% 30%,#f7dd96,#c9973a 58%,#8a5f17);color:#1a1206;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 40px rgba(233,189,89,.35);transition:transform .25s,box-shadow .25s}
 #mic svg{width:52px;height:52px}
 #mic .mic-label{font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;padding:0 10px;text-align:center;line-height:1.25}
 .mic-wrap.ouvindo #mic{transform:scale(1.04);box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 64px rgba(255,214,110,.75)}
@@ -76,7 +76,7 @@ footer{text-align:center;color:#9b8a66;font-size:10px;padding:2px}
 #authError{color:#ffb09d;font-size:12px;min-height:18px;margin-top:10px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hidden{display:none!important}
-@media(max-width:380px){.app{padding:12px 10px 8px}.identity{left:14px;bottom:12px}#mic{width:118px;height:118px}}
+@media(max-width:380px){.app{padding:12px 10px 8px}.identity{left:14px;bottom:12px}#mic{width:80px;height:80px}}
 
 /* TELA LIMPA: só SALVE!, microfone e uma frase de estado */
 .app{padding:0;gap:0;max-width:640px}
@@ -88,11 +88,11 @@ header{position:absolute;top:10px;right:12px;z-index:8}
 .identity{left:0;right:0;bottom:auto;top:26px;max-width:none;text-align:center}
 .identity .kicker,.identity p,.identity .status{display:none}
 .identity h1{font-size:clamp(30px,8vw,44px)}
-.message{position:absolute;left:50%;transform:translateX(-50%);bottom:238px;z-index:5;width:min(92%,480px);min-height:0;max-height:96px;opacity:0;pointer-events:none;transition:opacity .4s;background:rgba(8,6,3,.78)}
+.message{position:absolute;left:50%;transform:translateX(-50%);bottom:178px;z-index:5;width:min(92%,480px);min-height:0;max-height:96px;opacity:0;pointer-events:none;transition:opacity .4s;background:rgba(8,6,3,.78)}
 .message.mostrar{opacity:1}
-.mic-zone{position:absolute;left:0;right:0;bottom:34px;z-index:5;gap:8px}
+.mic-zone{position:absolute;left:0;right:0;bottom:26px;z-index:5;gap:6px}
 #mic .mic-label{display:none}
-#mic svg{width:60px;height:60px}
+#mic svg{width:38px;height:38px}
 .ouvir-status{font-size:16px;text-shadow:0 2px 14px #000}
 .ouvir-dica{display:none}
 footer{display:none}
@@ -103,9 +103,9 @@ footer{display:none}
 .aviso-discreto{position:absolute;left:0;right:0;bottom:8px;z-index:4;text-align:center;color:rgba(216,201,168,.55);font-size:9.5px;pointer-events:none;padding:0 56px}
 
 /* LIGADO / DESLIGADO bem claro */
-.mic-wrap.desligado #mic{filter:grayscale(.92) brightness(.5);box-shadow:0 10px 26px rgba(0,0,0,.6);border-color:#6b6252}
+.mic-wrap.desligado #mic{filter:brightness(.82) saturate(1.05);box-shadow:0 10px 26px rgba(0,0,0,.6),0 0 26px rgba(233,189,89,.35);border-color:#ffd66e}
 .mic-wrap.desligado .onda{animation:none;border-color:transparent}
-.mic-wrap.pausado #mic{filter:grayscale(.45) brightness(.78);box-shadow:0 12px 30px rgba(0,0,0,.6)}
+.mic-wrap.pausado #mic{filter:brightness(.92);box-shadow:0 12px 30px rgba(0,0,0,.6)}
 .mic-wrap.pausado .onda{animation:none;border-color:transparent}
 .ouvir-status.desligado{color:#a99c80}
 #toqueAnel{position:absolute;z-index:6;width:26px;height:26px;border-radius:50%;border:3px solid #ffd66e;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
@@ -116,13 +116,13 @@ footer{display:none}
 #liveBadge .ponto{width:9px;height:9px;border-radius:50%;background:#e9bd59;box-shadow:0 0 10px #e9bd59;animation:livePulso 1.4s ease-in-out infinite}
 @keyframes livePulso{50%{opacity:.35;transform:scale(.8)}}
 #liveTempo{font-variant-numeric:tabular-nums;letter-spacing:.05em;color:#f4d98c}
-#legendaLive{position:absolute;left:50%;transform:translateX(-50%);bottom:252px;z-index:5;width:min(92%,480px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+#legendaLive{position:absolute;left:50%;transform:translateX(-50%);bottom:192px;z-index:5;width:min(92%,480px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
 .legenda{border-radius:14px;padding:7px 12px;font-size:13.5px;line-height:1.35;text-align:center;opacity:0;transition:opacity .3s;backdrop-filter:blur(6px)}
 .legenda.mostrar{opacity:1}
 #legendaVoce{background:rgba(8,6,3,.72);color:#fff7e8;border:1px solid rgba(255,247,232,.18)}
 #legendaSalve{background:rgba(58,38,4,.82);color:#ffeec2;border:1px solid rgba(233,189,89,.45);font-weight:700}
 .legenda b{color:#f4d98c}
-.coracao{position:absolute;bottom:210px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
+.coracao{position:absolute;bottom:160px;z-index:6;color:#f4d98c;text-shadow:0 0 14px rgba(233,189,89,.9);pointer-events:none;animation:sobeCoracao 2.6s ease-out forwards}
 @keyframes sobeCoracao{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}15%{opacity:1}100%{transform:translateY(-46dvh) scale(1.25) rotate(10deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){#liveBadge .ponto,.coracao{animation:none}}
 #carregando3d{position:fixed;left:50%;transform:translateX(-50%);top:82px;z-index:11;width:min(84%,340px);background:rgba(10,7,3,.85);border:1px solid rgba(233,189,89,.55);border-radius:16px;padding:12px 16px;text-align:center;color:#ffeec2;font-size:13px;font-weight:700}
@@ -188,7 +188,7 @@ footer{display:none}
 <div class="aviso-discreto">Escuta com a tela aberta · permissão do microfone uma vez</div>
 </div>
 
-<link rel="preload" href="/assets/salve.glb?v=4" as="fetch" crossorigin>
+<link rel="preload" href="/assets/salve.glb?v=5" as="fetch" crossorigin>
 <script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js","three/addons/loaders/GLTFLoader.js":"/assets/vendor/GLTFLoader.js","three/addons/libs/meshopt_decoder.module.js":"/assets/vendor/meshopt_decoder.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -613,8 +613,9 @@ function criarSalve3D(container,getEstado){
  const cargaTexto=document.getElementById('carga3dTexto');
  const cargaPct=document.getElementById('carga3dPct'),cargaBarra=document.getElementById('carga3dBarra');
  const erroEl=document.getElementById('erro3d'),tentarEl=document.getElementById('tentar3d');
+ let cargaOculta=false; /* fallback: barra sumiu, nao reaparece sozinha */
  function progresso3d(pct,texto){
-  if(!cargaEl)return;
+  if(!cargaEl||cargaOculta)return;
   cargaEl.classList.remove('pronto','erro');
   if(erroEl)erroEl.classList.add('hidden');
   if(tentarEl)tentarEl.classList.add('hidden');
@@ -623,7 +624,12 @@ function criarSalve3D(container,getEstado){
   if(cargaPct)cargaPct.textContent=v+'%';
   if(cargaBarra)cargaBarra.style.width=Math.max(4,v)+'%';
  }
+ function ocultarCarga3d(){
+  cargaOculta=true;
+  if(cargaEl)cargaEl.classList.add('pronto');
+ }
  function mostrarErro3d(mensagem,aoTentar){
+  cargaOculta=false;
   container.classList.remove('modelo-pronto','carregando');
   container.classList.add('sem-webgl');
   if(!cargaEl)return;
@@ -716,16 +722,16 @@ function criarSalve3D(container,getEstado){
 
  const carregador=new GLTFLoader();carregador.setMeshoptDecoder(MeshoptDecoder);
  let geracaoCarga3d=0,watchdog3d=null;
- function armarWatchdog3d(geracao,tentativa){
+ function armarWatchdog3d(geracao){
+  /* Prazo total da tentativa: se o 3D demorar, a barra some e a foto
+     da SALVE! fica na tela (voz/live normais). A tentativa continua
+     viva: se o modelo terminar depois, ele entra sozinho. */
   clearTimeout(watchdog3d);
   watchdog3d=setTimeout(()=>{
    if(geracao!==geracaoCarga3d||carregou)return;
-   geracaoCarga3d++;
-   mostrarErro3d('O download ou a montagem do 3D travou. Sua live continua; toque pra tentar carregar a SALVE! 3D de novo.',()=>{
-    container.classList.remove('sem-webgl');container.classList.add('carregando');
-    carregarModelo3D(tentativa+1);
-   });
-  },30000);
+   console.warn('3D demorando: escondendo a barra e mantendo a foto.');
+   ocultarCarga3d();
+  },15000);
  }
  function enquadrarModelo3D(){
   if(!modelo)return;
@@ -751,8 +757,9 @@ function criarSalve3D(container,getEstado){
   carregou=false;
   container.classList.remove('sem-webgl','modelo-pronto');
   container.classList.add('carregando');
+  cargaOculta=false;
   progresso3d(3,tentativa>1?'Tentando carregar a SALVE! 3D de novo…':'Carregando a SALVE! 3D…');
-  armarWatchdog3d(geracao,tentativa);
+  armarWatchdog3d(geracao);
   let baixadoModelo=0,baixadoAnims=0;
   const TOTAL=609084+138500; /* tamanhos reais, pra barra andar mesmo sem content-length */
   const aoProgresso=qual=>e=>{
@@ -760,16 +767,20 @@ function criarSalve3D(container,getEstado){
    if(qual==='modelo')baixadoModelo=e.loaded;else baixadoAnims=e.loaded;
    /* 100% só depois do primeiro quadro desenhado: download completo vai até 92%. */
    progresso3d(Math.min(92,(baixadoModelo+baixadoAnims)/TOTAL*92),'Carregando a SALVE! 3D…');
-   armarWatchdog3d(geracao,tentativa);
   };
-  const sufixo='&tentativa='+tentativa+'-'+Date.now();
-  Promise.all([
-   carregador.loadAsync('/assets/salve.glb?v=4'+sufixo,aoProgresso('modelo')),
-   carregador.loadAsync('/assets/salve-anims.glb?v=4'+sufixo,aoProgresso('anims'))
-  ]).then(([gltf,anims])=>{
+  /* Sequencial (modelo, depois animacoes) pra nao disputar CPU no
+     celular fraco; URL estavel pra retry usar o cache, sem baixar tudo
+     de novo a cada tentativa. */
+  (async()=>{
+   const gltf=await carregador.loadAsync('/assets/salve.glb?v=5',aoProgresso('modelo'));
+   if(geracao!==geracaoCarga3d)return null;
+   const anims=await carregador.loadAsync('/assets/salve-anims.glb?v=5',aoProgresso('anims'));
+   return [gltf,anims];
+  })().then(resultado=>{
+   if(!resultado)return;
+   const [gltf,anims]=resultado;
    if(geracao!==geracaoCarga3d)return;
    progresso3d(96,'Montando a SALVE! 3D…');
-   armarWatchdog3d(geracao,tentativa);
    if(modelo){scene.remove(modelo);modelo=null;}
    morphs=[];acoes={};acaoAtual=null;mixer=null;repouso={};
    modelo=gltf.scene;
@@ -796,21 +807,31 @@ function criarSalve3D(container,getEstado){
    resize();
    renderer.render(scene,camera);
    if(!renderer.info.render.triangles)throw new Error('Canvas 3D desenhou vazio');
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(geracao!==geracaoCarga3d)return;
+   let concluiu=false;
+   const concluir=()=>{
+    if(concluiu||geracao!==geracaoCarga3d)return;
+    concluiu=true;
     clearTimeout(watchdog3d);
     carregou=true;
     container.classList.remove('carregando','sem-webgl');
     container.classList.add('modelo-pronto'); /* troca da foto pro canvas 3D animado */
-    progresso3d(100,'SALVE! 3D pronta');
-    if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),300);
-   }));
+    if(!cargaOculta){
+     progresso3d(100,'SALVE! 3D pronta');
+     if(cargaEl)setTimeout(()=>cargaEl.classList.add('pronto'),300);
+    }
+   };
+   requestAnimationFrame(()=>requestAnimationFrame(concluir));
+   setTimeout(concluir,900); /* rAF estrangulado nao trava a barra */
   }).catch(erro=>{
    if(geracao!==geracaoCarga3d)return;
    clearTimeout(watchdog3d);
    console.warn('Modelo 3D falhou (tentativa '+tentativa+'):',erro);
    if(modelo){scene.remove(modelo);modelo=null;}
-   if(tentativa<4){
+   if(cargaOculta){
+    /* Barra ja sumiu pelo prazo: mantem a foto limpa, sem loop de retry. */
+    container.classList.remove('carregando','modelo-pronto');
+    container.classList.add('sem-webgl');
+   }else if(tentativa<4){
     progresso3d(0,'Rede lenta — tentando de novo…');
     setTimeout(()=>{if(geracao===geracaoCarga3d)carregarModelo3D(tentativa+1);},1500*tentativa);
    }else{
@@ -834,6 +855,7 @@ function criarSalve3D(container,getEstado){
 
  function animar(){
   requestAnimationFrame(animar);
+  if(!carregou){clock.getDelta();return;} /* canvas invisivel nao renderiza */
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
   const estado=getEstado();
   const desligado=estado==='desligado',ouvindo=estado==='ouvindo';
