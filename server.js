@@ -148,6 +148,65 @@ const openai = OPENAI_API_KEY
   : null;
 
 // =====================================
+// CLAUDE (ANTHROPIC) — OPCIONAL
+// =====================================
+// Desligado por padrão: só ativa se ANTHROPIC_API_KEY existir no ambiente.
+// A API do Claude exige crédito pago (mínimo US$ 5); a conta gratuita do
+// claude.ai não alimenta a SALVE!. Sem chave, nada muda no comportamento.
+
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const ANTHROPIC_MODEL =
+  process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5";
+
+async function chamarClaude(history) {
+  // A API do Claude exige papéis alternados; junta mensagens seguidas
+  // do mesmo papel numa só.
+  const messages = [];
+  for (const item of history) {
+    const role = item.role === "assistant" ? "assistant" : "user";
+    const last = messages[messages.length - 1];
+    if (last && last.role === role) {
+      last.content += "\n" + item.content;
+    } else {
+      messages.push({ role, content: item.content });
+    }
+  }
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 1000,
+      system: SYSTEM_PROMPT,
+      messages
+    }),
+    signal: AbortSignal.timeout(60000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Claude respondeu ${response.status}`);
+  }
+
+  const data = await response.json();
+  const reply = (data.content || [])
+    .filter(block => block.type === "text")
+    .map(block => block.text)
+    .join("")
+    .trim();
+
+  if (!reply) {
+    throw new Error("Claude retornou uma resposta vazia.");
+  }
+
+  return reply;
+}
+
+// =====================================
 // GEMINI LIVE (VOZ AO VIVO)
 // =====================================
 // A chave principal fica só no servidor. O navegador recebe um token
@@ -485,10 +544,11 @@ app.get("/health", (req, res) => {
     success: true,
     app: "Meu Corre",
     assistant: "SALVE!",
-    chat: Boolean(openai),
+    chat: Boolean(openai || ANTHROPIC_API_KEY),
     voiceConfigured: Boolean(openai),
-    provider: openai ? "OpenAI" : null,
-    model: openai ? OPENAI_MODEL : null,
+    provider: ANTHROPIC_API_KEY ? "Claude" : openai ? "OpenAI" : null,
+    model: ANTHROPIC_API_KEY ? ANTHROPIC_MODEL : openai ? OPENAI_MODEL : null,
+    claudeConfigured: Boolean(ANTHROPIC_API_KEY),
     voiceModel: openai ? OPENAI_TTS_MODEL : null,
     geminiLiveConfigured: Boolean(gemini),
     geminiLiveModel: gemini ? GEMINI_LIVE_MODEL : null,
@@ -582,11 +642,11 @@ app.post("/api/gemini-live/token", geminiLiveLimiter, async (req, res) => {
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
   try {
-    if (!openai) {
+    if (!openai && !ANTHROPIC_API_KEY) {
       return sendError(
         res,
         503,
-        "OpenAI não configurada no servidor."
+        "Inteligência artificial não configurada no servidor."
       );
     }
 
@@ -667,6 +727,30 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         400,
         "A última mensagem precisa ser do usuário."
       );
+    }
+
+    // Claude só entra se a chave estiver configurada; em qualquer erro,
+    // volta para o provedor atual (OpenAI) sem derrubar a conversa.
+    if (ANTHROPIC_API_KEY) {
+      try {
+        const reply = await chamarClaude(history);
+
+        return res.status(200).json({
+          success: true,
+          assistant: "SALVE!",
+          provider: "Claude",
+          reply,
+          timestamp: new Date().toISOString()
+        });
+      } catch (claudeError) {
+        console.error(
+          "Claude falhou, voltando para a OpenAI:",
+          claudeError.message
+        );
+        if (!openai) {
+          throw claudeError;
+        }
+      }
     }
 
     const response = await openai.responses.create({

@@ -45,6 +45,8 @@ Principais recursos planejados:
 
 SALVE! será a ativação principal da assistente, com possibilidade de personalização.
 
+Provedores de IA: Gemini Live (voz ao vivo) e OpenAI (chat e voz reserva) são os que rodam hoje. O Claude (Anthropic) está preparado no servidor, mas desligado por padrão: só ativa se `ANTHROPIC_API_KEY` for configurada no ambiente, com retorno automático ao provedor atual em caso de erro. A API do Claude exige crédito pago (mínimo US$ 5); a conta gratuita do claude.ai serve para conversar no site e não alimenta a SALVE!.
+
 💳 Meu Corre Pay
 
 Módulo financeiro integrado ao ecossistema Meu Corre.
